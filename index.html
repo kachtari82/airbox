@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Air box</title>
+<style>
+.viz-root{color-scheme:light;--surface-1:#ffffff;--surface-2:#f6f6f6;--text-primary:#191919;--text-secondary:#666666;
+  --series-1:#257de0;--grid:#e7e7e7;--axis:#c2c2c2;--border:rgba(11,11,11,.10);
+  --good:#0aac23;--warning:#fbb315;--critical:#dc3c3d}
+@media (prefers-color-scheme:dark){.viz-root{color-scheme:dark;--surface-1:#191919;--surface-2:#232323;--text-primary:#efefef;
+  --text-secondary:#9c9c9c;--series-1:#338ced;--grid:#303030;--axis:#474747;--border:rgba(255,255,255,.10)}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body.viz-root{background:var(--surface-1);color:var(--text-primary);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding:16px;max-width:1100px;margin:0 auto}
+h1{font-size:20px;font-weight:600;margin:0}
+header{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;margin-bottom:6px}
+#status{color:var(--text-secondary);font-size:13px;min-height:20px;margin-bottom:12px}
+.seg{display:inline-flex;border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.seg button{font:inherit;font-size:14px;padding:7px 12px;border:0;background:transparent;color:var(--text-secondary);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--surface-2);color:var(--text-primary);font-weight:600}
+.seg button:focus-visible,.link:focus-visible,input:focus-visible,#save:focus-visible{outline:2px solid var(--series-1);outline-offset:-2px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:18px}
+.tile{border:1px solid var(--border);border-radius:10px;padding:10px 12px}
+.tile .l{font-size:13px;color:var(--text-secondary)}
+.tile .v{font-size:26px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.25}
+.tile .u{font-size:13px;font-weight:400;color:var(--text-secondary)}
+.tile .s{font-size:13px;color:var(--text-secondary);display:flex;align-items:center;gap:6px;min-height:19px}
+.dot{width:9px;height:9px;border-radius:50%;flex:none}
+.charts{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px}
+.chart{border:1px solid var(--border);border-radius:10px;padding:10px 10px 4px}
+.chart h2{font-size:14px;font-weight:600;margin:0 0 2px 4px}
+.chart h2 span{font-weight:400;color:var(--text-secondary)}
+.chart svg{display:block;width:100%;height:170px;touch-action:pan-y}
+.chart text{font-size:11px;fill:var(--text-secondary);font-variant-numeric:tabular-nums}
+#tip{position:fixed;pointer-events:none;background:var(--surface-1);border:1px solid var(--border);border-radius:8px;padding:6px 9px;
+  font-size:13px;box-shadow:0 2px 10px rgba(0,0,0,.15);display:none;z-index:5;white-space:nowrap}
+#tip b{font-variant-numeric:tabular-nums}
+.link{background:none;border:0;color:var(--series-1);font:inherit;font-size:14px;cursor:pointer;padding:6px 0}
+#setup{border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:16px;max-width:520px}
+#setup label{display:block;font-size:13px;color:var(--text-secondary);margin-top:10px}
+#setup input{width:100%;font:inherit;padding:8px;border:1px solid var(--axis);border-radius:6px;background:var(--surface-1);color:var(--text-primary)}
+#save{margin-top:14px;font:inherit;padding:8px 16px;border-radius:8px;border:0;background:var(--series-1);color:#fff;cursor:pointer}
+#setup p{font-size:13px;color:var(--text-secondary);margin:8px 0 0}
+details{margin:18px 0}
+summary{cursor:pointer;color:var(--text-secondary);font-size:14px}
+table{border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;margin-top:8px}
+th,td{padding:3px 10px;text-align:right;border-bottom:1px solid var(--grid)}
+th:first-child,td:first-child{text-align:left}
+.tw{overflow-x:auto}
+[hidden]{display:none!important}
+</style>
+</head>
+<body class="viz-root">
+<header>
+  <h1>Air box</h1>
+  <div class="seg" role="group" aria-label="Time range" id="ranges"></div>
+</header>
+<div id="status" role="status"></div>
+
+<form id="setup" hidden>
+  <strong>Connect to your data</strong>
+  <p>These are stored only in this browser on this device.</p>
+  <label for="owner">GitHub username</label><input id="owner" autocomplete="off" autocapitalize="none" required>
+  <label for="repo">Data repository name</label><input id="repo" autocomplete="off" autocapitalize="none" required>
+  <label for="token">Read-only access token</label><input id="token" type="password" autocomplete="off" required>
+  <button id="save" type="submit">Save and load</button>
+</form>
+
+<section class="tiles" id="tiles" aria-label="Latest readings"></section>
+<section class="charts" id="charts" aria-label="History"></section>
+<details id="tablewrap" hidden><summary>Show as table (hourly averages)</summary><div class="tw"><table id="table"></table></div></details>
+<button class="link" id="edit" type="button" hidden>Connection settings</button>
+<div id="tip"></div>
+
+<script>
+"use strict";
+const METRICS = [
+  {key:"co2", label:"CO2", unit:"ppm", dp:0, ref:{v:1400, text:"ventilate above 1,400"},
+   grade:v => v < 800 ? ["good","Fresh"] : v < 1400 ? ["warning","Getting stuffy"] : ["critical","Ventilate"]},
+  {key:"pm2_5", label:"PM2.5", unit:"µg/m³", dp:1, ref:{v:15, text:"WHO daily guideline 15"},
+   grade:v => v <= 15 ? ["good","Low"] : v <= 35 ? ["warning","Moderate"] : ["critical","High"]},
+  {key:"pm10", label:"PM10", unit:"µg/m³", dp:1},
+  {key:"hcho", label:"Formaldehyde", unit:"ppb", dp:1, ref:{v:80, text:"WHO guideline 80"},
+   grade:v => v <= 40 ? ["good","Low"] : v <= 80 ? ["warning","Elevated"] : ["critical","Above guideline"]},
+  {key:"voc_index", label:"VOC index", unit:"", dp:0, note:"100 = typical for this room"},
+  {key:"nox_index", label:"NOx index", unit:"", dp:0, note:"1 = typical for this room"},
+  {key:"temperature", label:"Temperature", unit:"°C", dp:1},
+  {key:"humidity", label:"Humidity", unit:"%", dp:0}
+];
+const RANGES = [{id:"6h",label:"6 h",hours:6},{id:"24h",label:"24 h",hours:24},{id:"7d",label:"7 d",hours:168},{id:"30d",label:"30 d",hours:720}];
+const API = "https://api.github.com";
+const $ = id => document.getElementById(id);
+const store = {
+  get(k){ try { return localStorage.getItem("airbox." + k) || ""; } catch (e) { return this.mem[k] || ""; } },
+  set(k, v){ this.mem[k] = v; try { localStorage.setItem("airbox." + k, v); } catch (e) {} },
+  mem:{}
+};
+let range = RANGES.find(r => r.id === store.get("range")) || RANGES[1];
+let rows = [], series = [], hover = null, loadSeq = 0;
+const hourCache = new Map();
+
+function setStatus(t){ $("status").textContent = t; }
+function pad(n){ return String(n).padStart(2, "0"); }
+function hourPath(d){ return `data/${d.getUTCFullYear()}/${pad(d.getUTCMonth()+1)}/${pad(d.getUTCDate())}/${pad(d.getUTCHours())}.csv`; }
+function fmt(v, dp){ return v == null || isNaN(v) ? "–" : v.toLocaleString(undefined, {minimumFractionDigits:dp, maximumFractionDigits:dp}); }
+function fmtTime(t, long){
+  const d = new Date(t);
+  const hm = pad(d.getHours()) + ":" + pad(d.getMinutes());
+  return long || range.hours > 24 ? d.toLocaleDateString(undefined, {day:"numeric", month:"short"}) + " " + hm : hm;
+}
+
+function parseCsv(text){
+  const lines = text.trim().split("\n");
+  const head = lines.shift().split(",");
+  const out = [];
+  for (const line of lines) {
+    const c = line.split(",");
+    const t = Date.parse(c[0]);
+    if (isNaN(t)) continue;
+    const r = {t};
+    for (let i = 1; i < head.length; i++) r[head[i]] = c[i] === "" || c[i] == null ? null : Number(c[i]);
+    out.push(r);
+  }
+  return out;
+}
+
+async function fetchHour(d, isCurrent){
+  const path = hourPath(d);
+  if (!isCurrent && hourCache.has(path)) return hourCache.get(path);
+  const res = await fetch(`${API}/repos/${encodeURIComponent(store.get("owner"))}/${encodeURIComponent(store.get("repo"))}/contents/${path}`, {
+    headers:{Authorization:"Bearer " + store.get("token"), Accept:"application/vnd.github.raw+json", "X-GitHub-Api-Version":"2022-11-28"},
+    cache:"no-store"
+  });
+  if (res.status === 404) { if (!isCurrent) hourCache.set(path, []); return []; }
+  if (!res.ok) { const e = new Error("HTTP " + res.status); e.status = res.status; throw e; }
+  const data = parseCsv(await res.text());
+  if (!isCurrent) hourCache.set(path, data);
+  return data;
+}
+
+async function load(){
+  const seq = ++loadSeq;
+  if (!store.get("owner") || !store.get("repo") || !store.get("token")) { showSetup(true); return; }
+  showSetup(false);
+  const now = Date.now(), hours = [];
+  for (let i = range.hours; i >= 0; i--) hours.push(new Date(Math.floor(now / 3600000) * 3600000 - i * 3600000));
+  const all = [];
+  let done = 0, failed = null;
+  setStatus("Loading…");
+  const queue = hours.map((d, i) => ({d, cur:i >= hours.length - 2}));
+  async function worker(){
+    while (queue.length && !failed) {
+      const job = queue.shift();
+      try { all.push(...await fetchHour(job.d, job.cur)); } catch (e) { failed = e; }
+      if (seq === loadSeq && ++done % 12 === 0) setStatus(`Loading… ${Math.round(100 * done / hours.length)}%`);
+    }
+  }
+  await Promise.all(Array.from({length:12}, worker));
+  if (seq !== loadSeq) return;
+  if (failed) {
+    setStatus(failed.status === 401 ? "GitHub rejected the token. Check it under Connection settings."
+      : failed.status === 403 ? "GitHub refused the request (token lacks access to this repo, or rate limit reached)."
+      : "Could not reach GitHub (" + failed.message + ").");
+    $("edit").hidden = false;
+    return;
+  }
+  const from = now - range.hours * 3600000;
+  rows = all.filter(r => r.t >= from).sort((a, b) => a.t - b.t);
+  render(from, now);
+}
+
+function bucket(from, to){
+  const step = Math.max(60000, Math.ceil((to - from) / 400 / 60000) * 60000);
+  const map = new Map();
+  for (const r of rows) {
+    const k = Math.floor(r.t / step) * step;
+    let b = map.get(k);
+    if (!b) { b = {t:k, n:{}, s:{}}; map.set(k, b); }
+    for (const m of METRICS) { const v = r[m.key]; if (v != null && !isNaN(v)) { b.s[m.key] = (b.s[m.key] || 0) + v; b.n[m.key] = (b.n[m.key] || 0) + 1; } }
+  }
+  const out = [...map.values()].sort((a, b) => a.t - b.t).map(b => {
+    const o = {t:b.t};
+    for (const m of METRICS) o[m.key] = b.n[m.key] ? b.s[m.key] / b.n[m.key] : null;
+    return o;
+  });
+  return {step, pts:out};
+}
+
+function niceTicks(lo, hi, n){
+  if (lo === hi) { lo -= 1; hi += 1; }
+  const raw = (hi - lo) / n, mag = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / mag;
+  const step = (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * mag;
+  const a = Math.floor(lo / step) * step, b = Math.ceil(hi / step) * step, t = [];
+  for (let v = a; v <= b + step / 2; v += step) t.push(Math.round(v / step) * step);
+  return t;
+}
+
+function timeTicks(from, to){
+  const span = to - from, H = 3600000;
+  const step = span <= 6 * H ? H : span <= 24 * H ? 4 * H : span <= 168 * H ? 24 * H : 168 * H;
+  const t = [];
+  const d = new Date(from);
+  d.setMinutes(0, 0, 0);
+  if (step >= 24 * H) d.setHours(0);
+  for (let x = d.getTime(); x <= to; x += step) if (x >= from) t.push(x);
+  return {ticks:t, daily:step >= 24 * H};
+}
+
+function render(from, to){
+  $("edit").hidden = false;
+  if (!rows.length) {
+    $("tiles").innerHTML = ""; $("charts").innerHTML = ""; $("tablewrap").hidden = true;
+    setStatus("No readings in this period yet. The box uploads every 15 minutes.");
+    return;
+  }
+  const last = rows[rows.length - 1];
+  const age = Math.round((Date.now() - last.t) / 60000);
+  setStatus(`Latest reading ${fmtTime(last.t, true)} (${age < 1 ? "just now" : age + " min ago"}) · ${rows.length.toLocaleString()} readings`);
+
+  $("tiles").innerHTML = METRICS.map(m => {
+    const v = last[m.key];
+    let s = m.note || "";
+    if (m.grade && v != null) { const g = m.grade(v); s = `<span class="dot" style="background:var(--${g[0]})"></span>${g[1]}`; }
+    return `<div class="tile"><div class="l">${m.label}</div><div class="v">${fmt(v, m.dp)} <span class="u">${m.unit}</span></div><div class="s">${s}</div></div>`;
+  }).join("");
+
+  const {step, pts} = bucket(from, to);
+  series = pts;
+  $("charts").innerHTML = METRICS.map((m, i) => `<div class="chart"><h2>${m.label} <span>${m.unit}</span></h2><svg data-i="${i}" role="img" aria-label="${m.label} over time"></svg></div>`).join("");
+  document.querySelectorAll(".chart svg").forEach(svg => drawChart(svg, METRICS[+svg.dataset.i], from, to, step));
+  renderTable();
+}
+
+const geom = new WeakMap();
+function drawChart(svg, m, from, to, step){
+  const W = svg.clientWidth || 340, Hh = svg.clientHeight || 170, L = 38, R = 16, T = 20, B = 20;
+  svg.setAttribute("viewBox", `0 0 ${W} ${Hh}`);
+  const vals = series.map(p => p[m.key]).filter(v => v != null);
+  if (!vals.length) { svg.innerHTML = `<text x="${W/2}" y="${Hh/2}" text-anchor="middle">No data</text>`; return; }
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  if (m.ref && hi >= m.ref.v * 0.6) hi = Math.max(hi, m.ref.v);
+  const yt = niceTicks(lo, hi, 4);
+  lo = yt[0]; hi = yt[yt.length - 1];
+  const ystep = yt[1] - yt[0], ydp = ystep >= 1 ? 0 : ystep >= 0.1 ? 1 : 2;
+  const x = t => L + (t - from) / (to - from) * (W - L - R);
+  const y = v => T + (1 - (v - lo) / (hi - lo)) * (Hh - T - B);
+  let h = "";
+  for (const v of yt) h += `<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)" stroke-width="1"/><text x="${L-5}" y="${y(v)+3.5}" text-anchor="end">${fmt(v, ydp)}</text>`;
+  const tt = timeTicks(from, to);
+  for (const t of tt.ticks) {
+    const d = new Date(t);
+    const lab = tt.daily ? d.toLocaleDateString(undefined, {day:"numeric", month:"short"}) : pad(d.getHours()) + ":00";
+    h += `<text x="${x(t)}" y="${Hh-5}" text-anchor="middle">${lab}</text>`;
+  }
+  h += `<line x1="${L}" x2="${W-R}" y1="${Hh-B}" y2="${Hh-B}" stroke="var(--axis)" stroke-width="1"/>`;
+  if (m.ref && m.ref.v <= hi && m.ref.v >= lo) {
+    h += `<line x1="${L}" x2="${W-R}" y1="${y(m.ref.v)}" y2="${y(m.ref.v)}" stroke="var(--text-secondary)" stroke-width="1" stroke-dasharray="4 4"/><text x="${W-R}" y="${y(m.ref.v)-4}" text-anchor="end">${m.ref.text}</text>`;
+  }
+  let d = "", prev = null;
+  for (const p of series) {
+    const v = p[m.key];
+    if (v == null) { prev = null; continue; }
+    d += (prev == null || p.t - prev > step * 3 ? "M" : "L") + x(p.t).toFixed(1) + " " + y(v).toFixed(1);
+    prev = p.t;
+  }
+  h += `<path d="${d}" fill="none" stroke="var(--series-1)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+  h += `<g class="hv" visibility="hidden"><line y1="${T}" y2="${Hh-B}" stroke="var(--axis)" stroke-width="1"/><circle r="4" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2"/></g>`;
+  h += `<rect x="${L}" y="0" width="${W-L-R}" height="${Hh}" fill="transparent"/>`;
+  svg.innerHTML = h;
+  geom.set(svg, {x, y, m, L, R, W, from, to});
+  const move = ev => {
+    const g = geom.get(svg), box = svg.getBoundingClientRect();
+    const px = (ev.touches ? ev.touches[0].clientX : ev.clientX) - box.left;
+    const t = g.from + (px * (g.W / box.width) - g.L) / (g.W - g.L - g.R) * (g.to - g.from);
+    let best = null, bd = Infinity;
+    for (const p of series) { if (p[m.key] == null) continue; const dd = Math.abs(p.t - t); if (dd < bd) { bd = dd; best = p; } }
+    if (best) setHover(best.t, svg, ev);
+  };
+  svg.addEventListener("pointermove", move);
+  svg.addEventListener("pointerdown", move);
+  svg.addEventListener("pointerleave", () => setHover(null));
+}
+
+function setHover(t, src, ev){
+  hover = t;
+  document.querySelectorAll(".chart svg").forEach(svg => {
+    const g = geom.get(svg), hv = svg.querySelector(".hv");
+    if (!g || !hv) return;
+    const p = t == null ? null : series.find(s => s.t === t);
+    if (!p || p[g.m.key] == null) { hv.setAttribute("visibility", "hidden"); return; }
+    hv.setAttribute("visibility", "visible");
+    hv.querySelector("line").setAttribute("x1", g.x(t)); hv.querySelector("line").setAttribute("x2", g.x(t));
+    hv.querySelector("circle").setAttribute("cx", g.x(t)); hv.querySelector("circle").setAttribute("cy", g.y(p[g.m.key]));
+  });
+  const tip = $("tip");
+  if (t == null || !src) { tip.style.display = "none"; return; }
+  const g = geom.get(src), p = series.find(s => s.t === t);
+  tip.innerHTML = `${fmtTime(t, true)}<br><b>${fmt(p[g.m.key], g.m.dp)}</b> ${g.m.unit} ${g.m.label}`;
+  tip.style.display = "block";
+  const cx = ev.touches ? ev.touches[0].clientX : ev.clientX, cy = ev.touches ? ev.touches[0].clientY : ev.clientY;
+  const w = tip.offsetWidth;
+  tip.style.left = Math.max(6, Math.min(window.innerWidth - w - 6, cx + 14)) + "px";
+  tip.style.top = Math.max(6, cy - 54) + "px";
+}
+
+function renderTable(){
+  const H = 3600000, map = new Map();
+  for (const r of rows) {
+    const k = Math.floor(r.t / H) * H;
+    let b = map.get(k); if (!b) { b = {s:{}, n:{}}; map.set(k, b); }
+    for (const m of METRICS) if (r[m.key] != null) { b.s[m.key] = (b.s[m.key] || 0) + r[m.key]; b.n[m.key] = (b.n[m.key] || 0) + 1; }
+  }
+  const keys = [...map.keys()].sort((a, b) => b - a).slice(0, 200);
+  $("table").innerHTML = "<thead><tr><th>Hour</th>" + METRICS.map(m => `<th>${m.label}${m.unit ? " (" + m.unit + ")" : ""}</th>`).join("") + "</tr></thead><tbody>" +
+    keys.map(k => { const b = map.get(k); return `<tr><td>${fmtTime(k, true)}</td>` + METRICS.map(m => `<td>${fmt(b.n[m.key] ? b.s[m.key] / b.n[m.key] : null, m.dp)}</td>`).join("") + "</tr>"; }).join("") + "</tbody>";
+  $("tablewrap").hidden = false;
+}
+
+function showSetup(on){
+  $("setup").hidden = !on;
+  if (on) { $("owner").value = store.get("owner"); $("repo").value = store.get("repo"); $("token").value = store.get("token"); setStatus(""); }
+}
+
+$("ranges").innerHTML = RANGES.map(r => `<button type="button" data-id="${r.id}" aria-pressed="${r === range}">${r.label}</button>`).join("");
+$("ranges").addEventListener("click", ev => {
+  const b = ev.target.closest("button"); if (!b) return;
+  range = RANGES.find(r => r.id === b.dataset.id); store.set("range", range.id);
+  document.querySelectorAll("#ranges button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+  load();
+});
+$("setup").addEventListener("submit", ev => {
+  ev.preventDefault();
+  for (const k of ["owner", "repo", "token"]) store.set(k, $(k).value.trim());
+  hourCache.clear();
+  load();
+});
+$("edit").addEventListener("click", () => showSetup($("setup").hidden));
+let resizeTimer = null, lastWidth = window.innerWidth;
+window.addEventListener("resize", () => {
+  if (window.innerWidth === lastWidth) return;   // ignore height-only changes (mobile address bar)
+  lastWidth = window.innerWidth;
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => { if (rows.length) render(Date.now() - range.hours * 3600000, Date.now()); }, 200);
+});
+setInterval(() => { if (!document.hidden && $("setup").hidden) load(); }, 5 * 60000);
+load();
+</script>
+</body>
+</html>
