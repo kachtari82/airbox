@@ -76,18 +76,18 @@ th:first-child,td:first-child{text-align:left}
 <script>
 "use strict";
 const METRICS = [
-  {key:"co2", label:"CO2", unit:"ppm", dp:0, ref:{v:1400, text:"ventilate above 1,400"},
+  {key:"co2", label:"CO2", unit:"ppm", dp:0, floor:200, ref:{v:1400, text:"ventilate above 1,400"},
    grade:v => v < 800 ? ["good","Fresh"] : v < 1400 ? ["warning","Getting stuffy"] : ["critical","Ventilate"]},
-  {key:"pm1", label:"PM1", unit:"µg/m³", dp:1},
-  {key:"pm2_5", label:"PM2.5", unit:"µg/m³", dp:1, ref:{v:15, text:"WHO daily guideline 15"},
+  {key:"pm1", label:"PM1", unit:"µg/m³", dp:1, floor:10},
+  {key:"pm2_5", label:"PM2.5", unit:"µg/m³", dp:1, floor:10, ref:{v:15, text:"WHO daily guideline 15"},
    grade:v => v <= 15 ? ["good","Low"] : v <= 35 ? ["warning","Moderate"] : ["critical","High"]},
-  {key:"pm10", label:"PM10", unit:"µg/m³", dp:1},
-  {key:"hcho", label:"Formaldehyde", unit:"ppb", dp:1, ref:{v:80, text:"WHO guideline 80"},
+  {key:"pm10", label:"PM10", unit:"µg/m³", dp:1, floor:10},
+  {key:"hcho", label:"Formaldehyde", unit:"ppb", dp:1, floor:10, ref:{v:80, text:"WHO guideline 80"},
    grade:v => v <= 40 ? ["good","Low"] : v <= 80 ? ["warning","Elevated"] : ["critical","Above guideline"]},
-  {key:"voc_index", label:"VOC index", unit:"", dp:0, note:"100 = typical for this room"},
-  {key:"nox_index", label:"NOx index", unit:"", dp:0, note:"1 = typical for this room"},
-  {key:"temperature", label:"Temperature", unit:"°C", dp:1},
-  {key:"humidity", label:"Humidity", unit:"%", dp:0}
+  {key:"voc_index", label:"VOC index", unit:"", dp:0, floor:50, note:"100 = typical for this room"},
+  {key:"nox_index", label:"NOx index", unit:"", dp:0, floor:5, note:"1 = typical for this room"},
+  {key:"temperature", label:"Temperature", unit:"°C", dp:1, floor:3},
+  {key:"humidity", label:"Humidity", unit:"%", dp:0, floor:10}
 ];
 const RANGES = [{id:"6h",label:"6 h",hours:6},{id:"24h",label:"24 h",hours:24},{id:"7d",label:"7 d",hours:168},{id:"30d",label:"30 d",hours:720}];
 const API = "https://api.github.com";
@@ -98,7 +98,7 @@ const store = {
   mem:{}
 };
 let range = RANGES.find(r => r.id === store.get("range")) || RANGES[1];
-let rows = [], series = [], hover = null, loadSeq = 0;
+let rows = [], series = [], hover = null, loadSeq = 0, glitches = 0;
 const hourCache = new Map();
 
 function setStatus(t){ $("status").textContent = t; }
@@ -167,8 +167,29 @@ async function load(){
     return;
   }
   const from = now - range.hours * 3600000;
-  rows = all.filter(r => r.t >= from).sort((a, b) => a.t - b.t);
+  rows = all.filter(r => r.t >= from).map(r => Object.assign({}, r)).sort((a, b) => a.t - b.t);
+  glitches = despike(rows);
   render(from, now);
+}
+
+// Removes isolated one-reading glitches: a value that jumps by more than 100% (and by more than the
+// metric's floor) away from both its neighbours, while the neighbours agree with each other.
+// The glitch is replaced by the midpoint of its neighbours, so the line runs straight through.
+function despike(list){
+  let n = 0;
+  for (const m of METRICS) {
+    for (let i = 1; i < list.length - 1; i++) {
+      const a = list[i-1], b = list[i], c = list[i+1];
+      const p = a[m.key], v = b[m.key], q = c[m.key];
+      if (p == null || v == null || q == null) continue;
+      if (b.t - a.t > 300000 || c.t - b.t > 300000) continue;
+      const lim = Math.max(Math.abs(p), Math.abs(q), m.floor);
+      const up = v - p > lim && v - q > lim, down = p - v > lim && q - v > lim;
+      if ((up || down) && Math.abs(p - q) <= lim / 2) { b[m.key] = (p + q) / 2; b.fixed = true; }
+    }
+  }
+  for (const r of list) if (r.fixed) n++;
+  return n;
 }
 
 function bucket(from, to){
@@ -217,7 +238,7 @@ function render(from, to){
   }
   const last = rows[rows.length - 1];
   const age = Math.round((Date.now() - last.t) / 60000);
-  setStatus(`Latest reading ${fmtTime(last.t, true)} (${age < 1 ? "just now" : age + " min ago"}) · ${rows.length.toLocaleString()} readings`);
+  setStatus(`Latest reading ${fmtTime(last.t, true)} (${age < 1 ? "just now" : age + " min ago"}) · ${rows.length.toLocaleString()} readings${glitches ? ` · ${glitches} glitch reading${glitches > 1 ? "s" : ""} smoothed out` : ""}`);
 
   $("tiles").innerHTML = METRICS.map(m => {
     const v = last[m.key];
