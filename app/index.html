@@ -86,6 +86,9 @@ header{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-cont
 .card input{width:100%;font:inherit;font-size:16px;padding:10px;border:1px solid var(--axis);border-radius:10px;background:var(--surface-1);color:var(--text-primary)}
 #code{letter-spacing:.18em;text-transform:uppercase;font-variant-numeric:tabular-nums}
 .card .primary{margin-top:16px;width:100%;font:inherit;font-weight:600;padding:11px 18px;border-radius:999px;border:0;background:var(--text-primary);color:var(--surface-1);cursor:pointer}
+.card .secondary{margin-top:10px;width:100%;font:inherit;font-weight:600;padding:10px 18px;border-radius:999px;border:1px solid var(--axis);background:transparent;color:var(--text-primary);cursor:pointer}
+.card .secondary:hover{background:var(--surface-2)}
+.card .secondary:focus-visible{outline:2px solid var(--series-1);outline-offset:2px}
 .card .primary:disabled{opacity:.5;cursor:default}
 .card .primary:focus-visible,#boxes:focus-visible{outline:2px solid var(--series-1);outline-offset:2px}
 .card .links{display:flex;flex-wrap:wrap;gap:0 18px}
@@ -118,6 +121,7 @@ header{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-cont
   <div id="pwRow"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" minlength="8" required></div>
   <p id="authMsg" class="msg" role="alert" hidden></p>
   <button id="authGo" class="primary" type="submit">Sign in</button>
+  <button id="google" class="secondary" type="button" hidden>Continue with Google</button>
   <div class="links">
     <button class="link" id="toSignup" type="button">Create an account</button>
     <button class="link" id="toSignin" type="button" hidden>I already have an account</button>
@@ -591,6 +595,7 @@ function setMode(m){
     : m === "reset" ? "We will email you a link to choose a new password." : "Use the email and password of your Air box account.";
   $("authGo").textContent = m === "signup" ? "Create account" : m === "reset" ? "Send reset link" : "Sign in";
   $("pwRow").hidden = m === "reset";
+  $("google").hidden = !CFG.google || m === "reset";
   $("password").autocomplete = m === "signup" ? "new-password" : "current-password";
   $("toSignup").hidden = m === "signup"; $("toSignin").hidden = m === "signin"; $("toReset").hidden = m !== "signin";
   say("authMsg", "");
@@ -620,6 +625,11 @@ $("auth").addEventListener("submit", async ev => {
   } catch (e) { say("authMsg", "Could not reach the server. Check your connection and try again."); }
   $("authGo").disabled = false;
   $("password").value = "";
+});
+// Google sign-in: leaves for Google's own page and comes back here signed in. New people get an account automatically.
+$("google").addEventListener("click", async () => {
+  const {error} = await sb.auth.signInWithOAuth({provider:"google", options:{redirectTo:here()}});
+  if (error) say("authMsg", error.message);
 });
 $("newpw").addEventListener("submit", async ev => {
   ev.preventDefault();
@@ -682,6 +692,7 @@ if (sb) {
     if (event === "INITIAL_SESSION" || event === "PASSWORD_RECOVERY" || event === "SIGNED_OUT" || (s && s.user.id) !== was) setTimeout(start, 0);
   });
 } else start();
+setMode("signin");
 </script>
 </body>
 </html>
