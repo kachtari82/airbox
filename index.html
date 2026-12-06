@@ -353,10 +353,29 @@ function render(from, to){
 }
 
 const geom = new WeakMap();
+// Centred moving average over +-half ms, never averaging across a gap in the data.
+function smooth(pts, half, gap){
+  const out = [];
+  let a = 0;                                   // start of the current unbroken run
+  for (let i = 0; i < pts.length; i++) {
+    if (i && pts[i].t - pts[i-1].t > gap) a = i;
+    let b = i; while (b + 1 < pts.length && pts[b+1].t - pts[b].t <= gap) b++;
+    // shrink the window near the ends of a run so the line still reaches the latest reading
+    const w = Math.min(half, pts[i].t - pts[a].t, pts[b].t - pts[i].t);
+    let sum = 0, n = 0;
+    for (let j = i; j >= a && pts[i].t - pts[j].t <= w; j--) { sum += pts[j].v; n++; }
+    for (let j = i + 1; j <= b && pts[j].t - pts[i].t <= w; j++) { sum += pts[j].v; n++; }
+    out.push({t:pts[i].t, v:sum / n});
+  }
+  return out;
+}
 function drawChart(svg, m, from, to, step){
   const W = svg.clientWidth || 340, Hh = svg.clientHeight || 170, L = 38, R = 16, T = 20, B = 20;
   svg.setAttribute("viewBox", `0 0 ${W} ${Hh}`);
-  const vals = series.map(p => p[m.key]).filter(v => v != null);
+  // points for this metric; the overview draws a smoothed line, the enlarged view every detail
+  let pts = series.filter(p => p[m.key] != null).map(p => ({t:p.t, v:p[m.key]}));
+  if (!focus) pts = smooth(pts, (to - from) * 0.015, step * 3);
+  const vals = pts.map(p => p.v);
   if (!vals.length) { svg.innerHTML = `<text x="${W/2}" y="${Hh/2}" text-anchor="middle">No data</text>`; return; }
   let lo = Math.min(...vals), hi = Math.max(...vals);
   const refs = (focus && m.frefs) || m.refs || [];
@@ -398,10 +417,8 @@ function drawChart(svg, m, from, to, step){
     h += `<line x1="${L}" x2="${W-R}" y1="${ry}" y2="${ry}" stroke="var(--text-secondary)" stroke-width="1" stroke-dasharray="4 4"/><text x="${W-R}" y="${ly}" text-anchor="end">${r.text}</text>`;
   }
   let d = "", prev = null;
-  for (const p of series) {
-    const v = p[m.key];
-    if (v == null) { prev = null; continue; }
-    d += (prev == null || p.t - prev > step * 3 ? "M" : "L") + x(p.t).toFixed(1) + " " + y(v).toFixed(1);
+  for (const p of pts) {
+    d += (prev == null || p.t - prev > step * 3 ? "M" : "L") + x(p.t).toFixed(1) + " " + y(p.v).toFixed(1);
     prev = p.t;
   }
   h += `<path d="${d}" fill="none" stroke="var(--series-1)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
