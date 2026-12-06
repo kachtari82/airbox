@@ -88,10 +88,10 @@ header{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-cont
 .card .primary{margin-top:16px;width:100%;font:inherit;font-weight:600;padding:11px 18px;border-radius:999px;border:0;background:var(--text-primary);color:var(--surface-1);cursor:pointer}
 .card .secondary{margin-top:10px;width:100%;font:inherit;font-weight:600;padding:10px 18px;border-radius:999px;border:1px solid var(--axis);background:transparent;color:var(--text-primary);cursor:pointer}
 .card .secondary{display:flex;align-items:center;justify-content:center;gap:10px}
-/* Google's sign-in button guidelines: fixed fills, strokes and text colours for light and dark */
-#google{background:#fff;border:1px solid #747775;color:#1f1f1f;font-size:14px;line-height:20px;font-weight:500;padding:10px 12px}
-#google:hover{background:#f2f2f2}
-@media (prefers-color-scheme:dark){#google{background:#131314;border-color:#8e918f;color:#e3e3e3}#google:hover{background:#1f1f20}}
+/* Google's own pre-approved button artwork, shown unaltered (only scaled) */
+#google{display:block;margin:12px auto 0;padding:0;border:0;background:none;border-radius:999px;cursor:pointer;line-height:0}
+#google img{display:block}
+#google:focus-visible{outline:2px solid var(--series-1);outline-offset:3px}
 .card .secondary:hover{background:var(--surface-2)}
 .card .secondary:focus-visible{outline:2px solid var(--series-1);outline-offset:2px}
 .card .primary:disabled{opacity:.5;cursor:default}
@@ -127,7 +127,7 @@ header{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-cont
   <div id="pwRow"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" minlength="8" required></div>
   <p id="authMsg" class="msg" role="alert" hidden></p>
   <button id="authGo" class="primary" type="submit">Sign in</button>
-  <button id="google" class="secondary" type="button" hidden><img src="google.svg" alt="" width="18" height="18" onerror="this.remove()">Continue with Google</button>
+  <button id="google" type="button" hidden><picture><source srcset="google-dark.svg" media="(prefers-color-scheme:dark)"><img src="google-light.svg" alt="Sign in with Google" width="198" height="44"></picture></button>
   <div class="links">
     <button class="link" id="toSignup" type="button">Create an account</button>
     <button class="link" id="toSignin" type="button" hidden>I already have an account</button>
