@@ -32,8 +32,8 @@ header{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-cont
 .chart h2{font-size:14px;font-weight:600;margin:0 0 2px 4px}
 .chart h2 span{font-weight:400;color:var(--text-secondary)}
 .chart svg{display:block;width:100%;height:170px;touch-action:pan-y}
-.charts:not(.focus) .chart{cursor:zoom-in}
-.charts:not(.focus) .chart:hover{border-color:var(--axis)}
+.charts:not(.focus) .chart{cursor:pointer;transition:border-color .12s,box-shadow .12s,background-color .12s}
+.charts:not(.focus) .chart:hover{border-color:var(--series-1);box-shadow:0 0 0 2px var(--series-1);background:var(--surface-2)}
 .chart:focus-visible{outline:2px solid var(--series-1);outline-offset:2px}
 .charts.focus{grid-template-columns:1fr}
 .charts.focus .chart svg{height:min(62vh,560px)}
@@ -315,6 +315,7 @@ function drawChart(svg, m, from, to, step){
   svg.innerHTML = h;
   geom.set(svg, {x, y, m, L, R, W, from, to});
   const move = ev => {
+    if (!focus) return;   // values are inspected only in the enlarged view
     const g = geom.get(svg), box = svg.getBoundingClientRect();
     const px = (ev.touches ? ev.touches[0].clientX : ev.clientX) - box.left;
     const t = g.from + (px * (g.W / box.width) - g.L) / (g.W - g.L - g.R) * (g.to - g.from);
