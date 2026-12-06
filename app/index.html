@@ -91,6 +91,9 @@ header{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-cont
 /* Google's own pre-approved button artwork, shown unaltered (only scaled) */
 #google{display:block;margin:12px auto 0;padding:0;border:0;background:none;border-radius:999px;cursor:pointer;line-height:0}
 #google img{display:block}
+/* the sign-in button matches the Google button's size, so the two read as a pair */
+#authGo{display:block;width:216px;height:48px;padding:0 18px;margin-left:auto;margin-right:auto}
+#auth .links{justify-content:center}
 #google:focus-visible{outline:2px solid var(--series-1);outline-offset:3px}
 .card .secondary:hover{background:var(--surface-2)}
 .card .secondary:focus-visible{outline:2px solid var(--series-1);outline-offset:2px}
@@ -127,7 +130,7 @@ header{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-cont
   <div id="pwRow"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" minlength="8" required></div>
   <p id="authMsg" class="msg" role="alert" hidden></p>
   <button id="authGo" class="primary" type="submit">Sign in</button>
-  <button id="google" type="button" hidden><picture><source srcset="google-dark.svg" media="(prefers-color-scheme:dark)"><img src="google-light.svg" alt="Sign in with Google" width="198" height="44"></picture></button>
+  <button id="google" type="button" hidden><picture><source srcset="google-dark.svg" media="(prefers-color-scheme:dark)"><img src="google-light.svg" alt="Sign in with Google" width="216" height="48"></picture></button>
   <div class="links">
     <button class="link" id="toSignup" type="button">Create an account</button>
     <button class="link" id="toSignin" type="button" hidden>I already have an account</button>
