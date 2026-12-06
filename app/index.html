@@ -326,7 +326,7 @@ async function load(){
   if (!rows.length) {
     clearDash();
     const b = boxes.find(x => x.id === boxId);
-    setStatus(b && !b.last_seen ? "This box has not sent anything yet. Plug it in and give it a few minutes."
+    setStatus(b && !b.last_seen ? "This box has not sent anything yet. Plug it in. On first use, join the Wi-Fi network called Airbox-XXXX with your phone and follow the page that opens; readings appear here a few minutes later."
       : "No readings in this period. Try a longer range.");
     return;
   }
