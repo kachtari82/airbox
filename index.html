@@ -51,12 +51,19 @@ header{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-cont
 #setup input{width:100%;font:inherit;padding:8px;border:1px solid var(--axis);border-radius:6px;background:var(--surface-1);color:var(--text-primary)}
 #save{margin-top:14px;font:inherit;padding:8px 16px;border-radius:8px;border:0;background:var(--series-1);color:#fff;cursor:pointer}
 #setup p{font-size:13px;color:var(--text-secondary);margin:8px 0 0}
-details{margin:18px 0}
-summary{cursor:pointer;color:var(--text-secondary);font-size:14px}
-table{border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;margin-top:8px}
-th,td{padding:3px 10px;text-align:right;border-bottom:1px solid var(--grid)}
-th:first-child,td:first-child{text-align:left}
-.tw{overflow-x:auto}
+#info{max-width:760px;margin:16px 0 8px;line-height:1.55}
+#info h3{font-size:15px;font-weight:600;margin:20px 0 6px}
+#info p{margin:0 0 8px}
+#info .src{font-size:13px;color:var(--text-secondary);margin-top:14px}
+#info ul{list-style:none;margin:0;padding:0}
+#info .pts li{padding:3px 0 3px 14px;position:relative}
+#info .pts li::before{content:"";position:absolute;left:2px;top:.75em;width:4px;height:4px;border-radius:50%;background:var(--text-secondary)}
+.bands li{display:grid;grid-template-columns:12px minmax(96px,auto) 1fr;gap:4px 10px;align-items:baseline;padding:8px 10px;border-radius:8px;border:1px solid transparent}
+.bands li.now{border-color:var(--border);background:var(--surface-2)}
+.bands .dot{align-self:center}
+.bands .rng{font-variant-numeric:tabular-nums;color:var(--text-secondary);font-size:14px}
+@media(max-width:520px){.bands li{grid-template-columns:12px 1fr}.bands .lab{grid-column:2}}
+.bands em{font-style:normal;font-size:13px;color:var(--text-secondary);margin-left:6px}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -81,27 +88,99 @@ th:first-child,td:first-child{text-align:left}
 
 <section class="tiles" id="tiles" aria-label="Latest readings"></section>
 <section class="charts" id="charts" aria-label="History"></section>
-<details id="tablewrap" hidden><summary>Show as table (hourly averages)</summary><div class="tw"><table id="table"></table></div></details>
+<section id="info" hidden></section>
 <button class="link" id="edit" type="button" hidden>Connection settings</button>
 <div id="tip"></div>
 
 <script>
 "use strict";
+// tone: good | warning | critical. A band applies while value < max (last band has no max).
 const METRICS = [
-  {key:"co2", label:"CO2", unit:"ppm", dp:0, floor:200, refs:[{v:1400, text:"ventilate above 1,400"}],
-   grade:v => v < 800 ? ["good","Fresh"] : v < 1400 ? ["warning","Getting stuffy"] : ["critical","Ventilate"]},
-  {key:"pm1", label:"PM1", unit:"µg/m³", dp:1, floor:10, note:"No WHO guideline for PM1"},
-  {key:"pm2_5", label:"PM2.5", unit:"µg/m³", dp:1, floor:10, refs:[{v:15, text:"WHO daily average 15", always:true}, {v:5, text:"WHO yearly average 5", always:true}],
-   grade:v => v <= 15 ? ["good","Low"] : v <= 35 ? ["warning","Moderate"] : ["critical","High"]},
+  {key:"co2", label:"CO2", unit:"ppm", dp:0, floor:200,
+   refs:[{v:1400, text:"ventilate above 1,400"}],
+   frefs:[{v:800, text:"fresh below 800"}, {v:1000, text:"stuffy above 1,000"}, {v:1400, text:"poor above 1,400"}, {v:2000, text:"unacceptable above 2,000"}],
+   bands:[{max:800, tone:"good", label:"Fresh", note:"Close to outdoor air, which is about 420 ppm."},
+          {max:1000, tone:"good", label:"Good", note:"Considered harmless. Normal for an occupied, ventilated room."},
+          {max:1400, tone:"warning", label:"Stuffy", note:"Air the room. Concentration and alertness start to drop."},
+          {max:2000, tone:"critical", label:"Poor", note:"Ventilate now. Tiredness and headaches become more likely."},
+          {tone:"critical", label:"Unacceptable", note:"Not suitable for a room people stay in. Ventilate and check why air is not exchanging."}],
+   what:"Carbon dioxide is what people breathe out. Indoors it builds up whenever a room is occupied and not ventilated, so it is the best single indicator of how fresh the air is.",
+   health:"At the levels found in homes it is not toxic, but it tracks stale air. Above about 1,000 ppm people report tiredness, poorer concentration and headaches, and sleep quality suffers in closed bedrooms. High CO2 also means you are breathing more air that others have exhaled, which raises the chance of passing on infections.",
+   helps:"Open windows wide for 5 to 10 minutes, ideally on opposite sides, several times a day. Leave a bedroom door or a tilted window open at night. Fewer people or a larger room slows the rise.",
+   source:"German indoor air guide values (under 1,000 harmless, 1,000 to 2,000 elevated, over 2,000 unacceptable), with finer steps from the European ventilation standard EN 13779. For comparison, the workplace limit over 8 hours is 5,000 ppm."},
+  {key:"pm1", label:"PM1", unit:"µg/m³", dp:1, floor:10, note:"No WHO guideline for PM1",
+   points:["There is no WHO, Swiss or EU limit for PM1.", "Compare it with PM2.5: when the two are close, the particles are mostly very fine, which points to smoke, cooking or exhaust."],
+   what:"Particles up to 1 micrometre across, about a seventieth of the width of a hair. Almost all of it comes from burning: frying, candles, wood smoke, traffic exhaust.",
+   health:"These are the particles that travel furthest into the body. They reach the smallest air sacs of the lungs and the finest can pass into the blood. Researchers suspect they cause much of the harm attributed to PM2.5, but there is not yet enough evidence for a separate limit.",
+   helps:"Use the cooker hood and ventilate while cooking, avoid candles and incense, and keep windows closed when outdoor air is smoky. A HEPA air purifier removes these particles well.",
+   source:"PM1 is a subset of PM2.5, so judge your air by the PM2.5 benchmarks."},
+  {key:"pm2_5", label:"PM2.5", unit:"µg/m³", dp:1, floor:10,
+   refs:[{v:15, text:"WHO daily average 15", always:true}, {v:5, text:"WHO yearly average 5", always:true}],
+   bands:[{max:5, tone:"good", label:"Very low", note:"At or below the WHO guideline for the yearly average."},
+          {max:15, tone:"good", label:"Low", note:"Below the WHO guideline for a 24-hour average."},
+          {max:35, tone:"warning", label:"Moderate", note:"Above the WHO daily guideline if it stays here all day."},
+          {tone:"critical", label:"High", note:"Find the source and ventilate or filter the air."}],
+   points:["WHO guideline, 24-hour average: 15 µg/m³", "WHO guideline, yearly average: 5 µg/m³", "Swiss legal limit for outdoor air, yearly average: 10 µg/m³"],
+   what:"Fine particles up to 2.5 micrometres across, about a thirtieth of the width of a hair. Indoors they come from cooking, candles, smoking and wood fires, and from outdoor air carrying traffic and heating emissions.",
+   health:"Fine particles reach deep into the lungs and the smallest enter the bloodstream. Short term they can irritate the airways and worsen asthma. Long-term exposure is linked to heart disease, stroke, chronic lung disease and lung cancer, which is why the WHO ranks fine particles among the largest environmental health risks.",
+   helps:"Use the cooker hood and open a window when cooking, avoid candles and incense, and do not smoke indoors. A HEPA air purifier is effective. When outdoor air is poor, keep windows closed and air briefly instead.",
+   source:"WHO global air quality guidelines 2021; Swiss Ordinance on Air Pollution Control. The guidelines apply to averages, so compare them with the average shown in the chart title, not with single peaks."},
   {key:"pm10", label:"PM10", unit:"µg/m³", dp:1, floor:10,
-   refs:[{v:45, text:"WHO daily average 45", always:true}, {v:15, text:"WHO yearly average 15", always:true}]},
-  {key:"hcho", label:"Formaldehyde", unit:"ppb", dp:1, floor:10, refs:[{v:80, text:"WHO guideline 80"}],
-   grade:v => v <= 40 ? ["good","Low"] : v <= 80 ? ["warning","Elevated"] : ["critical","Above guideline"]},
-  {key:"voc_index", label:"VOC index", unit:"", dp:0, floor:50, note:"100 = typical for this room"},
-  {key:"nox_index", label:"NOx index", unit:"", dp:0, floor:5, note:"1 = typical for this room"},
-  {key:"temperature", label:"Temperature", unit:"°C", dp:1, floor:3},
-  {key:"humidity", label:"Humidity", unit:"%", dp:0, floor:10}
+   refs:[{v:45, text:"WHO daily average 45", always:true}, {v:15, text:"WHO yearly average 15", always:true}],
+   bands:[{max:15, tone:"good", label:"Very low", note:"At or below the WHO guideline for the yearly average."},
+          {max:45, tone:"good", label:"Low", note:"Below the WHO guideline for a 24-hour average."},
+          {max:100, tone:"warning", label:"Moderate", note:"Above the WHO daily guideline if it stays here all day."},
+          {tone:"critical", label:"High", note:"Find the source and ventilate or filter the air."}],
+   points:["WHO guideline, 24-hour average: 45 µg/m³", "WHO guideline, yearly average: 15 µg/m³", "Swiss legal limit for outdoor air: 50 µg/m³ daily, 20 µg/m³ yearly"],
+   what:"All particles up to 10 micrometres across. It includes PM2.5 plus coarser material: house dust, pollen, mould spores and road dust.",
+   health:"The coarser part is mostly caught in the nose and throat. It can irritate the eyes and airways and aggravate asthma, bronchitis and allergies. The finer part behaves like PM2.5.",
+   helps:"Vacuum with a HEPA filter, damp-dust, wash bedding regularly, and ventilate after cleaning, which stirs dust up. A HEPA air purifier helps, as does keeping windows closed during pollen season.",
+   source:"WHO global air quality guidelines 2021; Swiss Ordinance on Air Pollution Control. Compare the guidelines with the average shown in the chart title."},
+  {key:"hcho", label:"Formaldehyde", unit:"ppb", dp:1, floor:10,
+   refs:[{v:80, text:"WHO guideline 80"}], frefs:[{v:40, text:"typical homes up to about 40"}, {v:80, text:"WHO guideline 80"}],
+   bands:[{max:40, tone:"good", label:"Low", note:"The range found in most homes."},
+          {max:80, tone:"warning", label:"Elevated", note:"Common in new or newly furnished rooms. Ventilate more."},
+          {tone:"critical", label:"Above guideline", note:"Above the WHO guideline. Ventilate and look for the source."}],
+   points:["WHO indoor guideline: 0.1 mg/m³, about 80 ppb, as a 30-minute average"],
+   what:"A colourless gas with a sharp smell. It is released by the glues in chipboard, MDF and plywood, by laminate flooring, paints, varnishes and some textiles, and by smoke.",
+   health:"It irritates the eyes, nose and throat and can cause headaches; sensitive people notice it first. At higher levels over many years it is classed as a human carcinogen. The WHO guideline is set to prevent irritation and is considered to protect against the long-term effects as well.",
+   helps:"Ventilate, especially with new furniture or after renovating. Emissions fall over months, and rise with warmth and humidity. Choose low-emission products. An ordinary HEPA purifier does not remove it, because it is a gas.",
+   source:"WHO guidelines for indoor air quality: selected pollutants (2010)."},
+  {key:"voc_index", label:"VOC index", unit:"", dp:0, floor:50, note:"100 = typical for this room",
+   frefs:[{v:100, text:"100 = this room's average"}],
+   points:["100 is this room's own average over the last day.", "Below 100: fewer VOCs than usual, for example after airing.", "Above about 150: a clear event such as cooking, cleaning or new materials.", "The scale runs from 1 to 500."],
+   what:"A relative score for volatile organic compounds: gases given off by cleaning products, paints, solvents, perfume, cooking, alcohol and people. It is not a concentration and it cannot tell which compound is present.",
+   health:"It depends entirely on the compound. Many are harmless at home levels, others irritate the eyes and airways or cause headaches, and a few are harmful with long exposure. Use the index to spot events and find their source, not as a health limit.",
+   helps:"Ventilate during and after cleaning, painting or cooking, keep solvents and paints closed and stored elsewhere, and prefer low-emission products.",
+   source:"Sensirion VOC Index. Because the sensor keeps adapting to the room, a constant source fades back towards 100 over about a day."},
+  {key:"nox_index", label:"NOx index", unit:"", dp:0, floor:5, note:"1 = typical for this room",
+   points:["1 is the normal baseline.", "Values above 1 mean nitrogen oxides have risen above the room's usual level.", "The scale runs from 1 to 500."],
+   what:"A relative score for nitrogen oxides, gases produced by burning: gas hobs and ovens, candles, wood stoves, and traffic exhaust coming in from outside. It is not a concentration.",
+   health:"Nitrogen dioxide irritates the airways, worsens asthma and makes respiratory infections more likely, particularly in children. The WHO guidelines for it are given as concentrations, which this index cannot be converted into.",
+   helps:"Run the cooker hood and open a window when using a gas hob, avoid unvented flames indoors, and air the room on the side away from a busy road.",
+   source:"Sensirion NOx Index."},
+  {key:"temperature", label:"Temperature", unit:"°C", dp:1, floor:3,
+   frefs:[{v:18, text:"WHO minimum 18"}],
+   points:["Living rooms: about 20 to 22 °C is comfortable for most people.", "Bedrooms: about 16 to 19 °C tends to give better sleep.", "WHO recommends at least 18 °C indoors in cold seasons."],
+   what:"The air temperature inside the box. The electronics warm it slightly, so it can read a little higher than the room.",
+   health:"Rooms kept below 18 °C for long periods are linked to higher blood pressure and more respiratory illness, especially in older people and young children. Rooms that are too warm disturb sleep and dry the air.",
+   helps:"Heat living areas moderately and keep bedrooms cooler. Short, wide-open airing loses less heat than a window left tilted all day.",
+   source:"WHO housing and health guidelines (2018)."},
+  {key:"humidity", label:"Humidity", unit:"%", dp:0, floor:10,
+   frefs:[{v:30, text:"too dry below 30"}, {v:60, text:"too damp above 60"}],
+   bands:[{max:30, tone:"warning", label:"Dry", note:"Dry eyes, skin and airways; more static."},
+          {max:60, tone:"good", label:"Comfortable", note:"The range generally recommended indoors."},
+          {tone:"warning", label:"Damp", note:"Mould and dust mites thrive if it stays this high."}],
+   what:"Relative humidity: how much water vapour the air holds compared with the most it could hold at that temperature.",
+   health:"Dry air irritates the eyes, skin and airways and lets some viruses survive longer. Damp air encourages mould and dust mites, which trigger allergies and asthma.",
+   helps:"Too dry in winter: heat less, air briefly instead of constantly, dry laundry indoors or use a humidifier you keep clean. Too damp: ventilate after showers and cooking, and keep furniture a little away from cold outside walls.",
+   source:"Commonly recommended indoor range of 30 to 60%."}
 ];
+function gradeOf(m, v){
+  if (!m.bands || v == null) return null;
+  for (const b of m.bands) if (b.max == null || v < b.max) return b;
+  return m.bands[m.bands.length - 1];
+}
 const RANGES = [{id:"6h",label:"6 h",hours:6},{id:"24h",label:"24 h",hours:24},{id:"7d",label:"7 d",hours:168},{id:"30d",label:"30 d",hours:720}];
 const API = "https://api.github.com";
 const $ = id => document.getElementById(id);
@@ -248,7 +327,7 @@ function render(from, to){
   $("tiles").hidden = !!focus;
   $("charts").classList.toggle("focus", !!focus);
   if (!rows.length) {
-    $("tiles").innerHTML = ""; $("charts").innerHTML = ""; $("tablewrap").hidden = true;
+    $("tiles").innerHTML = ""; $("charts").innerHTML = ""; $("info").hidden = true;
     setStatus("No readings in this period yet. The box uploads every 15 minutes.");
     return;
   }
@@ -259,7 +338,8 @@ function render(from, to){
   $("tiles").innerHTML = METRICS.map(m => {
     const v = last[m.key];
     let s = m.note || "";
-    if (m.grade && v != null) { const g = m.grade(v); s = `<span class="dot" style="background:var(--${g[0]})"></span>${g[1]}`; }
+    const g = gradeOf(m, v);
+    if (g) s = `<span class="dot" style="background:var(--${g.tone})"></span>${g.label}`;
     return `<div class="tile"><div class="l">${m.label}</div><div class="v">${fmt(v, m.dp)} <span class="u">${m.unit}</span></div><div class="s">${s}</div></div>`;
   }).join("");
 
@@ -269,7 +349,7 @@ function render(from, to){
   const shown = focus ? METRICS.filter(m => m.key === focus) : METRICS;
   $("charts").innerHTML = shown.map(m => [m, METRICS.indexOf(m)]).map(([m, i]) => `<div class="chart" data-key="${m.key}"${focus ? "" : ` role="button" tabindex="0" title="Click to enlarge" aria-label="Enlarge ${m.label} chart"`}><h2>${m.label} <span>${m.unit}${m.refs ? " · average in view " + fmt(avg(m.key), m.dp) : ""}</span></h2><svg data-i="${i}" role="img" aria-label="${m.label} over time"></svg></div>`).join("");
   document.querySelectorAll(".chart svg").forEach(svg => drawChart(svg, METRICS[+svg.dataset.i], from, to, step));
-  renderTable();
+  renderInfo(last);
 }
 
 const geom = new WeakMap();
@@ -279,7 +359,15 @@ function drawChart(svg, m, from, to, step){
   const vals = series.map(p => p[m.key]).filter(v => v != null);
   if (!vals.length) { svg.innerHTML = `<text x="${W/2}" y="${Hh/2}" text-anchor="middle">No data</text>`; return; }
   let lo = Math.min(...vals), hi = Math.max(...vals);
-  for (const r of m.refs || []) if (r.always || hi >= r.v * 0.6) hi = Math.max(hi, r.v);
+  const refs = (focus && m.frefs) || m.refs || [];
+  if (focus) {
+    // enlarged view: always show the nearest benchmark above and below the data
+    const above = refs.filter(r => r.v > hi).sort((a, b) => a.v - b.v)[0];
+    const below = refs.filter(r => r.v < lo).sort((a, b) => b.v - a.v)[0];
+    if (above && above.v <= hi * 4) hi = above.v;
+    if (below) lo = below.v;
+  }
+  for (const r of refs) if (r.always || hi >= r.v * 0.6) hi = Math.max(hi, r.v);
   const yt = niceTicks(lo, hi, Hh > 300 ? 7 : 4);
   lo = yt[0]; hi = yt[yt.length - 1];
   const ystep = yt[1] - yt[0], ydp = ystep >= 1 ? 0 : ystep >= 0.1 ? 1 : 2;
@@ -295,7 +383,7 @@ function drawChart(svg, m, from, to, step){
   }
   h += `<line x1="${L}" x2="${W-R}" y1="${Hh-B}" y2="${Hh-B}" stroke="var(--axis)" stroke-width="1"/>`;
   let lastLabelY = -99;
-  for (const r of (m.refs || []).slice().sort((a, b) => b.v - a.v)) {
+  for (const r of refs.slice().sort((a, b) => b.v - a.v)) {
     if (r.v > hi || r.v < lo) continue;
     const ry = y(r.v);
     const ly = ry - 4 - lastLabelY < 12 ? ry + 12 : ry - 4;   // keep two labels from touching
@@ -350,17 +438,25 @@ function setHover(t, src, ev){
   tip.style.top = Math.max(6, cy - 54) + "px";
 }
 
-function renderTable(){
-  const H = 3600000, map = new Map();
-  for (const r of rows) {
-    const k = Math.floor(r.t / H) * H;
-    let b = map.get(k); if (!b) { b = {s:{}, n:{}}; map.set(k, b); }
-    for (const m of METRICS) if (r[m.key] != null) { b.s[m.key] = (b.s[m.key] || 0) + r[m.key]; b.n[m.key] = (b.n[m.key] || 0) + 1; }
+function renderInfo(last){
+  const el = $("info"), m = focus && METRICS.find(x => x.key === focus);
+  if (!m) { el.hidden = true; el.innerHTML = ""; return; }
+  const v = last[m.key], now = gradeOf(m, v);
+  let h = "";
+  if (m.bands) {
+    h += `<h3>Benchmarks</h3><ul class="bands">`;
+    let lo = null;
+    for (const b of m.bands) {
+      const rng = lo == null ? `below ${fmt(b.max, 0)}` : b.max == null ? `above ${fmt(lo, 0)}` : `${fmt(lo, 0)} to ${fmt(b.max, 0)}`;
+      h += `<li class="${b === now ? "now" : ""}"><span class="dot" style="background:var(--${b.tone})"></span><span class="rng">${rng}${m.unit ? " " + m.unit : ""}</span><span class="lab"><b>${b.label}</b>${b === now ? ` <em>now: ${fmt(v, m.dp)}</em>` : ""}<br>${b.note}</span></li>`;
+      lo = b.max;
+    }
+    h += `</ul>`;
   }
-  const keys = [...map.keys()].sort((a, b) => b - a).slice(0, 200);
-  $("table").innerHTML = "<thead><tr><th>Hour</th>" + METRICS.map(m => `<th>${m.label}${m.unit ? " (" + m.unit + ")" : ""}</th>`).join("") + "</tr></thead><tbody>" +
-    keys.map(k => { const b = map.get(k); return `<tr><td>${fmtTime(k, true)}</td>` + METRICS.map(m => `<td>${fmt(b.n[m.key] ? b.s[m.key] / b.n[m.key] : null, m.dp)}</td>`).join("") + "</tr>"; }).join("") + "</tbody>";
-  $("tablewrap").hidden = false;
+  if (m.points) h += `<h3>${m.bands ? "Official values" : "How to read it"}</h3><ul class="pts">${m.points.map(p => `<li>${p}</li>`).join("")}</ul>`;
+  h += `<h3>What it is</h3><p>${m.what}</p><h3>What it does to your health</h3><p>${m.health}</p><h3>What helps</h3><p>${m.helps}</p><p class="src">${m.source}</p>`;
+  el.innerHTML = h;
+  el.hidden = false;
 }
 
 function showSetup(on){
