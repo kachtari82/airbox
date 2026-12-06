@@ -78,6 +78,7 @@ th:first-child,td:first-child{text-align:left}
 const METRICS = [
   {key:"co2", label:"CO2", unit:"ppm", dp:0, ref:{v:1400, text:"ventilate above 1,400"},
    grade:v => v < 800 ? ["good","Fresh"] : v < 1400 ? ["warning","Getting stuffy"] : ["critical","Ventilate"]},
+  {key:"pm1", label:"PM1", unit:"µg/m³", dp:1},
   {key:"pm2_5", label:"PM2.5", unit:"µg/m³", dp:1, ref:{v:15, text:"WHO daily guideline 15"},
    grade:v => v <= 15 ? ["good","Low"] : v <= 35 ? ["warning","Moderate"] : ["critical","High"]},
   {key:"pm10", label:"PM10", unit:"µg/m³", dp:1},
