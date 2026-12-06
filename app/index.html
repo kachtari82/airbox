@@ -1,0 +1,687 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Air box</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wdth,wght@75..100,400..700&display=swap">
+<style>
+.viz-root{color-scheme:light;--page:#e8eef2;--surface-1:#ffffff;--surface-2:#f0f4f7;--text-primary:#13212c;--text-secondary:#566775;
+  --series-1:#257de0;--grid:#e2e8ed;--axis:#b9c4cd;--border:rgba(19,33,44,.12);
+  --good:#0aac23;--warning:#fbb315;--critical:#dc3c3d}
+@media (prefers-color-scheme:dark){.viz-root{color-scheme:dark;--page:#0d151b;--surface-1:#15202a;--surface-2:#1c2a36;--text-primary:#e6edf2;
+  --text-secondary:#93a3af;--series-1:#338ced;--grid:#243340;--axis:#3b4c5a;--border:rgba(230,237,242,.12)}}
+*{box-sizing:border-box}
+html,body{margin:0}
+html{background:var(--page)}
+body.viz-root{background:var(--page);color:var(--text-primary);font:15px/1.45 "Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  padding:18px 16px 28px;max-width:1120px;margin:0 auto}
+header{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;margin-bottom:22px}
+.titlebar{display:flex;align-items:center;gap:10px;min-height:38px}
+.brand{font-size:16px;font-weight:600;margin:0}
+#back{width:38px;height:38px;border:0;border-radius:50%;background:var(--surface-1);color:var(--text-primary);cursor:pointer;display:grid;place-items:center;padding:0}
+#back:hover{background:var(--surface-2)}
+#back:focus-visible{outline:2px solid var(--series-1);outline-offset:2px}
+.seg{display:inline-flex;background:var(--surface-1);border-radius:999px;padding:3px}
+.seg button{font:inherit;font-size:14px;padding:6px 13px;border:0;border-radius:999px;background:transparent;color:var(--text-secondary);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--text-primary);color:var(--surface-1);font-weight:600}
+.seg button:focus-visible,.link:focus-visible,input:focus-visible{outline:2px solid var(--series-1);outline-offset:2px}
+/* the verdict: one sentence that answers "is my air ok?" */
+#verdict{margin:0 0 6px;font-size:clamp(34px,8.2vw,64px);line-height:1.02;font-weight:600;font-stretch:80%;letter-spacing:-.02em;max-width:16ch;text-wrap:balance}
+#verdict::before{content:"";display:block;width:44px;height:6px;border-radius:3px;margin-bottom:14px;background:var(--tone,var(--axis))}
+#status{color:var(--text-secondary);font-size:13px;min-height:20px;margin-bottom:20px}
+/* latest readings: one panel, hairlines between cells */
+.tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:1px;background:var(--grid);border-radius:16px;overflow:hidden;margin-bottom:16px}
+@media(min-width:560px){.tiles{grid-template-columns:repeat(4,1fr)}}
+@media(min-width:900px){.tiles{grid-template-columns:repeat(8,1fr)}}
+.tile{font:inherit;color:inherit;text-align:left;border:0;background:var(--surface-1);padding:12px 12px 11px;cursor:pointer;min-width:0}
+.tile:hover{background:var(--surface-2)}
+.tile:focus-visible{outline:2px solid var(--series-1);outline-offset:-2px}
+.tile .l{font-size:13px;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile .v{font-size:25px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.2;letter-spacing:-.01em;white-space:nowrap}
+.tile .u{font-size:12px;font-weight:400;color:var(--text-secondary);letter-spacing:0}
+.tile .s{font-size:12.5px;color:var(--text-secondary);display:flex;align-items:center;gap:6px;min-height:18px;margin-top:2px}
+.dot{width:8px;height:8px;border-radius:50%;flex:none}
+.charts{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}
+.chart{background:var(--surface-1);border-radius:16px;padding:14px 12px 6px}
+.chart h2{font-size:15px;font-weight:600;margin:0 4px 4px 6px;display:flex;align-items:baseline;gap:6px}
+.chart h2 span{font-weight:400;font-size:13px;color:var(--text-secondary)}
+.chart h2 .avg{margin-left:auto;font-variant-numeric:tabular-nums}
+.chart svg{display:block;width:100%;height:170px;touch-action:pan-y}
+.charts:not(.focus) .chart{cursor:pointer;transition:box-shadow .12s}
+.charts:not(.focus) .chart:hover{box-shadow:0 0 0 2px var(--series-1)}
+.chart:focus-visible{outline:2px solid var(--series-1);outline-offset:2px}
+.charts.focus{grid-template-columns:1fr}
+.charts.focus .chart svg{height:min(60vh,540px)}
+.chart text{font-size:11px;fill:var(--text-secondary);font-variant-numeric:tabular-nums}
+#tip{position:fixed;pointer-events:none;background:var(--text-primary);color:var(--surface-1);border-radius:10px;padding:7px 10px;
+  font-size:13px;display:none;z-index:5;white-space:nowrap}
+#tip b{font-variant-numeric:tabular-nums}
+.link{background:none;border:0;color:var(--text-secondary);font:inherit;font-size:13px;cursor:pointer;padding:6px 0;margin-top:14px;text-decoration:underline;text-underline-offset:3px}
+/* reading matter under an enlarged chart */
+#info{max-width:66ch;margin:26px 0 8px 6px;font-size:16px;line-height:1.55}
+#info h3{font-size:19px;font-weight:600;font-stretch:88%;letter-spacing:-.01em;margin:28px 0 8px}
+#info p{margin:0 0 8px}
+#info .src{font-size:13px;color:var(--text-secondary);margin-top:18px}
+#info ul{list-style:none;margin:0;padding:0}
+#info .pts li{padding:3px 0 3px 16px;position:relative}
+#info .pts li::before{content:"";position:absolute;left:2px;top:.72em;width:5px;height:5px;border-radius:50%;background:var(--axis)}
+.bands{margin-left:-10px!important}
+.bands li{display:grid;grid-template-columns:10px minmax(120px,auto) 1fr;gap:2px 12px;align-items:baseline;padding:9px 10px;border-radius:12px;font-size:15px}
+.bands li.now{background:var(--surface-1)}
+.bands .dot{align-self:center;width:10px;height:10px}
+.bands .rng{font-variant-numeric:tabular-nums;color:var(--text-secondary);font-size:14px}
+@media(max-width:520px){.bands li{grid-template-columns:10px 1fr}.bands .lab{grid-column:2}}
+.bands em{font-style:normal;font-size:13px;color:var(--text-secondary);margin-left:6px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+[hidden]{display:none!important}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#boxes{font:inherit;font-size:14px;border:0;border-radius:999px;padding:8px 12px;background:var(--surface-1);color:var(--text-primary);max-width:44vw}
+.card{background:var(--surface-1);border-radius:16px;padding:20px;margin:8px 0 16px;max-width:420px}
+.card h2{font-size:26px;font-weight:600;font-stretch:85%;letter-spacing:-.01em;margin:0 0 4px}
+.card p{font-size:14px;color:var(--text-secondary);margin:0 0 6px}
+.card label{display:block;font-size:13px;color:var(--text-secondary);margin-top:12px}
+.card input{width:100%;font:inherit;font-size:16px;padding:10px;border:1px solid var(--axis);border-radius:10px;background:var(--surface-1);color:var(--text-primary)}
+#code{letter-spacing:.18em;text-transform:uppercase;font-variant-numeric:tabular-nums}
+.card .primary{margin-top:16px;width:100%;font:inherit;font-weight:600;padding:11px 18px;border-radius:999px;border:0;background:var(--text-primary);color:var(--surface-1);cursor:pointer}
+.card .primary:disabled{opacity:.5;cursor:default}
+.card .primary:focus-visible,#boxes:focus-visible{outline:2px solid var(--series-1);outline-offset:2px}
+.card .links{display:flex;flex-wrap:wrap;gap:0 18px}
+.card .link{margin-top:10px}
+.msg{color:var(--text-primary)!important;background:var(--surface-2);border-radius:10px;padding:9px 11px;margin-top:12px!important}
+#account{display:flex;flex-wrap:wrap;gap:0 18px;align-items:baseline;margin-top:14px;font-size:13px;color:var(--text-secondary)}
+#account .link{margin-top:0}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+</head>
+<body class="viz-root">
+<header>
+  <div class="titlebar">
+    <button id="back" type="button" aria-label="Back to all charts" title="Back to all charts" hidden><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M11 3L5 9l6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <p class="brand">Air box</p>
+  </div>
+  <div class="tools">
+    <select id="boxes" aria-label="Box" hidden></select>
+    <div class="seg" role="group" aria-label="Time range" id="ranges"></div>
+  </div>
+</header>
+<h1 id="verdict" hidden></h1>
+<div id="status" role="status"></div>
+
+<form id="auth" class="card" hidden novalidate>
+  <h2 id="authTitle">Sign in</h2>
+  <p id="authHint">Use the email and password of your Air box account.</p>
+  <label for="email">Email</label><input id="email" type="email" autocomplete="email" autocapitalize="none" required>
+  <div id="pwRow"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" minlength="8" required></div>
+  <p id="authMsg" class="msg" role="alert" hidden></p>
+  <button id="authGo" class="primary" type="submit">Sign in</button>
+  <div class="links">
+    <button class="link" id="toSignup" type="button">Create an account</button>
+    <button class="link" id="toSignin" type="button" hidden>I already have an account</button>
+    <button class="link" id="toReset" type="button">Forgot password</button>
+  </div>
+</form>
+
+<form id="newpw" class="card" hidden novalidate>
+  <h2>Choose a new password</h2>
+  <label for="password2">New password</label><input id="password2" type="password" autocomplete="new-password" minlength="8" required>
+  <p id="newpwMsg" class="msg" role="alert" hidden></p>
+  <button class="primary" type="submit">Save password</button>
+</form>
+
+<form id="claim" class="card" hidden novalidate>
+  <h2>Add your box</h2>
+  <p>Type the 8-character code printed on the box. It links the box to this account.</p>
+  <label for="code">Box code</label><input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" required>
+  <p id="claimMsg" class="msg" role="alert" hidden></p>
+  <button class="primary" type="submit">Add box</button>
+  <button class="link" id="claimCancel" type="button" hidden>Cancel</button>
+</form>
+
+<section class="tiles" id="tiles" aria-label="Latest readings"></section>
+<section class="charts" id="charts" aria-label="History"></section>
+<section id="info" hidden></section>
+<footer id="account" hidden>
+  <span id="who"></span>
+  <button class="link" id="addBox" type="button">Add a box</button>
+  <button class="link" id="signOut" type="button">Sign out</button>
+</footer>
+<div id="tip"></div>
+
+<script>
+"use strict";
+// tone: good | warning | critical. A band applies while value < max (last band has no max).
+const ALL_METRICS = [
+  {key:"co2", shade:[[800,"good"],[1400,"warning"],[2000,"critical"]], label:"CO2", unit:"ppm", dp:0, floor:200,
+   refs:[{v:1400, text:"ventilate above 1,400"}],
+   frefs:[{v:800, text:"fresh below 800"}, {v:1000, text:"stuffy above 1,000"}, {v:1400, text:"poor above 1,400"}, {v:2000, text:"unacceptable above 2,000"}],
+   bands:[{max:800, tone:"good", label:"Fresh", note:"Close to outdoor air, which is about 420 ppm."},
+          {max:1000, tone:"good", label:"Good", note:"Considered harmless. Normal for an occupied, ventilated room."},
+          {max:1400, tone:"warning", label:"Stuffy", note:"Air the room. Concentration and alertness start to drop."},
+          {max:2000, tone:"critical", label:"Poor", note:"Ventilate now. Tiredness and headaches become more likely."},
+          {tone:"critical", label:"Unacceptable", note:"Not suitable for a room people stay in. Ventilate and check why air is not exchanging."}],
+   what:"Carbon dioxide is what people breathe out. Indoors it builds up whenever a room is occupied and not ventilated, so it is the best single indicator of how fresh the air is.",
+   health:"At the levels found in homes it is not toxic, but it tracks stale air. Above about 1,000 ppm people report tiredness, poorer concentration and headaches, and sleep quality suffers in closed bedrooms. High CO2 also means you are breathing more air that others have exhaled, which raises the chance of passing on infections.",
+   helps:"Open windows wide for 5 to 10 minutes, ideally on opposite sides, several times a day. Leave a bedroom door or a tilted window open at night. Fewer people or a larger room slows the rise.",
+   source:"German indoor air guide values (under 1,000 harmless, 1,000 to 2,000 elevated, over 2,000 unacceptable), with finer steps from the European ventilation standard EN 13779. For comparison, the workplace limit over 8 hours is 5,000 ppm."},
+  {key:"pm1", off:true,   // hidden for now; delete "off:true," to bring PM1 back
+   shade:[[5,"good"],[15,"warning"],[35,"critical"]], label:"PM1", unit:"µg/m³", dp:1, floor:10, note:"no guideline",
+   points:["There is no WHO, Swiss or EU limit for PM1.", "Compare it with PM2.5: when the two are close, the particles are mostly very fine, which points to smoke, cooking or exhaust."],
+   what:"Particles up to 1 micrometre across, about a seventieth of the width of a hair. Almost all of it comes from burning: frying, candles, wood smoke, traffic exhaust.",
+   health:"These are the particles that travel furthest into the body. They reach the smallest air sacs of the lungs and the finest can pass into the blood. Researchers suspect they cause much of the harm attributed to PM2.5, but there is not yet enough evidence for a separate limit.",
+   helps:"Use the cooker hood and ventilate while cooking, avoid candles and incense, and keep windows closed when outdoor air is smoky. A HEPA air purifier removes these particles well.",
+   source:"PM1 is a subset of PM2.5, so judge your air by the PM2.5 benchmarks."},
+  {key:"pm2_5", shade:[[5,"good"],[15,"warning"],[35,"critical"]], label:"PM2.5", unit:"µg/m³", dp:1, floor:10,
+   refs:[{v:15, text:"WHO daily average 15", always:true}, {v:5, text:"WHO yearly average 5", always:true}],
+   bands:[{max:5, tone:"good", label:"Very low", note:"At or below the WHO guideline for the yearly average."},
+          {max:15, tone:"good", label:"Low", note:"Below the WHO guideline for a 24-hour average."},
+          {max:35, tone:"warning", label:"Moderate", note:"Above the WHO daily guideline if it stays here all day."},
+          {tone:"critical", label:"High", note:"Find the source and ventilate or filter the air."}],
+   points:["WHO guideline, 24-hour average: 15 µg/m³", "WHO guideline, yearly average: 5 µg/m³", "Swiss legal limit for outdoor air, yearly average: 10 µg/m³"],
+   what:"Fine particles up to 2.5 micrometres across, about a thirtieth of the width of a hair. Indoors they come from cooking, candles, smoking and wood fires, and from outdoor air carrying traffic and heating emissions.",
+   health:"Fine particles reach deep into the lungs and the smallest enter the bloodstream. Short term they can irritate the airways and worsen asthma. Long-term exposure is linked to heart disease, stroke, chronic lung disease and lung cancer, which is why the WHO ranks fine particles among the largest environmental health risks.",
+   helps:"Use the cooker hood and open a window when cooking, avoid candles and incense, and do not smoke indoors. A HEPA air purifier is effective. When outdoor air is poor, keep windows closed and air briefly instead.",
+   source:"WHO global air quality guidelines 2021; Swiss Ordinance on Air Pollution Control. The guidelines apply to averages, so compare them with the average shown in the chart title, not with single peaks."},
+  {key:"pm10", shade:[[15,"good"],[45,"warning"],[100,"critical"]], label:"PM10", unit:"µg/m³", dp:1, floor:10,
+   refs:[{v:45, text:"WHO daily average 45", always:true}, {v:15, text:"WHO yearly average 15", always:true}],
+   bands:[{max:15, tone:"good", label:"Very low", note:"At or below the WHO guideline for the yearly average."},
+          {max:45, tone:"good", label:"Low", note:"Below the WHO guideline for a 24-hour average."},
+          {max:100, tone:"warning", label:"Moderate", note:"Above the WHO daily guideline if it stays here all day."},
+          {tone:"critical", label:"High", note:"Find the source and ventilate or filter the air."}],
+   points:["WHO guideline, 24-hour average: 45 µg/m³", "WHO guideline, yearly average: 15 µg/m³", "Swiss legal limit for outdoor air: 50 µg/m³ daily, 20 µg/m³ yearly"],
+   what:"All particles up to 10 micrometres across. It includes PM2.5 plus coarser material: house dust, pollen, mould spores and road dust.",
+   health:"The coarser part is mostly caught in the nose and throat. It can irritate the eyes and airways and aggravate asthma, bronchitis and allergies. The finer part behaves like PM2.5.",
+   helps:"Vacuum with a HEPA filter, damp-dust, wash bedding regularly, and ventilate after cleaning, which stirs dust up. A HEPA air purifier helps, as does keeping windows closed during pollen season.",
+   source:"WHO global air quality guidelines 2021; Swiss Ordinance on Air Pollution Control. Compare the guidelines with the average shown in the chart title."},
+  {key:"hcho", shade:[[30,"good"],[60,"warning"],[100,"critical"]], label:"Formaldehyde", unit:"ppb", dp:1, floor:10,
+   refs:[{v:80, text:"WHO guideline 80"}], frefs:[{v:40, text:"typical homes up to about 40"}, {v:80, text:"WHO guideline 80"}],
+   bands:[{max:40, tone:"good", label:"Low", note:"The range found in most homes."},
+          {max:80, tone:"warning", label:"Elevated", note:"Common in new or newly furnished rooms. Ventilate more."},
+          {tone:"critical", label:"Above guideline", note:"Above the WHO guideline. Ventilate and look for the source."}],
+   points:["WHO indoor guideline: 0.1 mg/m³, about 80 ppb, as a 30-minute average"],
+   what:"A colourless gas with a sharp smell. It is released by the glues in chipboard, MDF and plywood, by laminate flooring, paints, varnishes and some textiles, and by smoke.",
+   health:"It irritates the eyes, nose and throat and can cause headaches; sensitive people notice it first. At higher levels over many years it is classed as a human carcinogen. The WHO guideline is set to prevent irritation and is considered to protect against the long-term effects as well.",
+   helps:"Ventilate, especially with new furniture or after renovating. Emissions fall over months, and rise with warmth and humidity. Choose low-emission products. An ordinary HEPA purifier does not remove it, because it is a gas.",
+   source:"WHO guidelines for indoor air quality: selected pollutants (2010)."},
+  {key:"voc_index", shade:[[100,"good"],[200,"warning"],[350,"critical"]], label:"VOC index", unit:"", dp:0, floor:50, note:"100 = usual",
+   frefs:[{v:100, text:"100 = this room's average"}],
+   points:["100 is this room's own average over the last day.", "Below 100: fewer VOCs than usual, for example after airing.", "Above about 150: a clear event such as cooking, cleaning or new materials.", "The scale runs from 1 to 500."],
+   what:"A relative score for volatile organic compounds: gases given off by cleaning products, paints, solvents, perfume, cooking, alcohol and people. It is not a concentration and it cannot tell which compound is present.",
+   health:"It depends entirely on the compound. Many are harmless at home levels, others irritate the eyes and airways or cause headaches, and a few are harmful with long exposure. Use the index to spot events and find their source, not as a health limit.",
+   helps:"Ventilate during and after cleaning, painting or cooking, keep solvents and paints closed and stored elsewhere, and prefer low-emission products.",
+   source:"Sensirion VOC Index. Because the sensor keeps adapting to the room, a constant source fades back towards 100 over about a day."},
+  {key:"nox_index", shade:[[1,"good"],[20,"warning"],[100,"critical"]], label:"NOx index", unit:"", dp:0, floor:5, note:"1 = usual",
+   points:["1 is the normal baseline.", "Values above 1 mean nitrogen oxides have risen above the room's usual level.", "The scale runs from 1 to 500."],
+   what:"A relative score for nitrogen oxides, gases produced by burning: gas hobs and ovens, candles, wood stoves, and traffic exhaust coming in from outside. It is not a concentration.",
+   health:"Nitrogen dioxide irritates the airways, worsens asthma and makes respiratory infections more likely, particularly in children. The WHO guidelines for it are given as concentrations, which this index cannot be converted into.",
+   helps:"Run the cooker hood and open a window when using a gas hob, avoid unvented flames indoors, and air the room on the side away from a busy road.",
+   source:"Sensirion NOx Index."},
+  {key:"temperature", shade:[[14,"critical"],[17,"warning"],[20,"good"],[23,"good"],[26,"warning"],[30,"critical"]], label:"Temperature", unit:"°C", dp:1, floor:3,
+   frefs:[{v:18, text:"WHO minimum 18"}],
+   points:["Living rooms: about 20 to 22 °C is comfortable for most people.", "Bedrooms: about 16 to 19 °C tends to give better sleep.", "WHO recommends at least 18 °C indoors in cold seasons."],
+   what:"The air temperature inside the box. The electronics warm it slightly, so it can read a little higher than the room.",
+   health:"Rooms kept below 18 °C for long periods are linked to higher blood pressure and more respiratory illness, especially in older people and young children. Rooms that are too warm disturb sleep and dry the air.",
+   helps:"Heat living areas moderately and keep bedrooms cooler. Short, wide-open airing loses less heat than a window left tilted all day.",
+   source:"WHO housing and health guidelines (2018)."},
+  {key:"humidity", shade:[[20,"critical"],[30,"warning"],[40,"good"],[55,"good"],[65,"warning"],[75,"critical"]], label:"Humidity", unit:"%", dp:0, floor:10,
+   frefs:[{v:30, text:"too dry below 30"}, {v:60, text:"too damp above 60"}],
+   bands:[{max:30, tone:"warning", label:"Dry", note:"Dry eyes, skin and airways; more static."},
+          {max:60, tone:"good", label:"Comfortable", note:"The range generally recommended indoors."},
+          {tone:"warning", label:"Damp", note:"Mould and dust mites thrive if it stays this high."}],
+   what:"Relative humidity: how much water vapour the air holds compared with the most it could hold at that temperature.",
+   health:"Dry air irritates the eyes, skin and airways and lets some viruses survive longer. Damp air encourages mould and dust mites, which trigger allergies and asthma.",
+   helps:"Too dry in winter: heat less, air briefly instead of constantly, dry laundry indoors or use a humidifier you keep clean. Too damp: ventilate after showers and cooking, and keep furniture a little away from cold outside walls.",
+   source:"Commonly recommended indoor range of 30 to 60%."}
+];
+const METRICS = ALL_METRICS.filter(m => !m.off);
+function gradeOf(m, v){
+  if (!m.bands || v == null) return null;
+  for (const b of m.bands) if (b.max == null || v < b.max) return b;
+  return m.bands[m.bands.length - 1];
+}
+const RANGES = [{id:"6h",label:"6 h",hours:6},{id:"24h",label:"24 h",hours:24},{id:"7d",label:"7 d",hours:168},{id:"30d",label:"30 d",hours:720}];
+const $ = id => document.getElementById(id);
+const store = {
+  get(k){ try { return localStorage.getItem("airbox." + k) || ""; } catch (e) { return this.mem[k] || ""; } },
+  set(k, v){ this.mem[k] = v; try { localStorage.setItem("airbox." + k, v); } catch (e) {} },
+  mem:{}
+};
+let range = RANGES.find(r => r.id === store.get("range")) || RANGES[1];
+let rows = [], series = [], hover = null, loadSeq = 0, glitches = 0, focus = null;
+// Backend connection. config.js holds the project URL and its publishable key (both are safe to publish:
+// the database only hands out a box's readings to the account the box is linked to).
+const CFG = window.AIRBOX || {};
+const sb = CFG.url && CFG.key && window.supabase ? window.supabase.createClient(CFG.url, CFG.key) : null;
+let session = null, boxes = [], boxId = store.get("box"), recovering = false;
+
+function setStatus(t){ $("status").textContent = t; }
+function pad(n){ return String(n).padStart(2, "0"); }
+function fmt(v, dp){ return v == null || isNaN(v) ? "–" : v.toLocaleString(undefined, {minimumFractionDigits:dp, maximumFractionDigits:dp}); }
+function fmtTime(t, long){
+  const d = new Date(t);
+  const hm = pad(d.getHours()) + ":" + pad(d.getMinutes());
+  return long || range.hours > 24 ? d.toLocaleDateString(undefined, {day:"numeric", month:"short"}) + " " + hm : hm;
+}
+
+const COLS = ["pm1", "pm2_5", "pm4", "pm10", "humidity", "temperature", "voc_index", "nox_index", "co2", "hcho"];
+function show(id){ for (const k of ["auth", "newpw", "claim"]) $(k).hidden = k !== id; }
+function clearDash(){ rows = []; $("verdict").hidden = true; $("tiles").innerHTML = ""; $("charts").innerHTML = ""; $("info").hidden = true; $("back").hidden = true; }
+
+async function loadBoxes(){
+  const {data, error} = await sb.from("devices").select("id,name,last_seen").order("created_at");
+  if (error) throw error;
+  boxes = data || [];
+  if (!boxes.some(b => b.id === boxId)) boxId = boxes.length ? boxes[0].id : "";
+  store.set("box", boxId);
+  const sel = $("boxes");
+  sel.innerHTML = "";
+  for (const b of boxes) { const o = document.createElement("option"); o.value = b.id; o.textContent = b.name; o.selected = b.id === boxId; sel.appendChild(o); }
+  sel.hidden = boxes.length < 2;
+}
+
+// Decides which screen to show, then loads the readings of the selected box.
+async function start(){
+  $("ranges").hidden = true; $("account").hidden = true; $("boxes").hidden = true;
+  if (!sb) { show(null); clearDash(); setStatus("This site is not connected to its backend yet (config.js is empty)."); return; }
+  if (recovering) { show("newpw"); clearDash(); setStatus(""); return; }
+  if (!session) { show("auth"); clearDash(); setStatus(""); return; }
+  $("who").textContent = "Signed in as " + session.user.email;
+  $("account").hidden = false;
+  try { await loadBoxes(); } catch (e) { show(null); setStatus("Could not load your boxes (" + (e.message || e) + ")."); return; }
+  if (!boxes.length) { show("claim"); $("claimCancel").hidden = true; clearDash(); setStatus(""); return; }
+  show(null);
+  $("ranges").hidden = false;
+  load();
+}
+
+async function load(){
+  const seq = ++loadSeq;
+  if (!sb || !session || !boxId) return;
+  const now = Date.now(), from = now - range.hours * 3600000;
+  if (!rows.length) setStatus("Loading…");
+  // every reading for a day or less; medians of 5- or 15-minute blocks for longer ranges
+  const step = range.hours <= 24 ? 60 : range.hours <= 168 ? 300 : 900;
+  const {data, error} = await sb.rpc("get_readings", {p_device:boxId, p_from:new Date(from).toISOString(), p_to:new Date(now).toISOString(), p_step:step});
+  if (seq !== loadSeq) return;
+  if (error) { setStatus("Could not load readings (" + error.message + ")."); return; }
+  rows = (data || []).map(a => { const r = {t:a[0] * 1000}; COLS.forEach((k, i) => r[k] = a[i + 1]); return r; });
+  glitches = despike(rows);
+  if (!rows.length) {
+    clearDash();
+    const b = boxes.find(x => x.id === boxId);
+    setStatus(b && !b.last_seen ? "This box has not sent anything yet. Plug it in and give it a few minutes."
+      : "No readings in this period. Try a longer range.");
+    return;
+  }
+  render(from, now);
+}
+
+// Removes isolated one-reading glitches: a value that jumps by more than 100% (and by more than the
+// metric's floor) away from both its neighbours, while the neighbours agree with each other.
+// The glitch is replaced by the midpoint of its neighbours, so the line runs straight through.
+function despike(list){
+  let n = 0;
+  for (const m of METRICS) {
+    for (let i = 1; i < list.length - 1; i++) {
+      const a = list[i-1], b = list[i], c = list[i+1];
+      const p = a[m.key], v = b[m.key], q = c[m.key];
+      if (p == null || v == null || q == null) continue;
+      if (b.t - a.t > 300000 || c.t - b.t > 300000) continue;
+      const lim = Math.max(Math.abs(p), Math.abs(q), m.floor);
+      const up = v - p > lim && v - q > lim, down = p - v > lim && q - v > lim;
+      if ((up || down) && Math.abs(p - q) <= lim / 2) { b[m.key] = (p + q) / 2; b.fixed = true; }
+    }
+  }
+  for (const r of list) if (r.fixed) n++;
+  return n;
+}
+
+function bucket(from, to){
+  const step = Math.max(60000, Math.ceil((to - from) / 400 / 60000) * 60000);
+  const map = new Map();
+  for (const r of rows) {
+    const k = Math.floor(r.t / step) * step;
+    let b = map.get(k);
+    if (!b) { b = {t:k, n:{}, s:{}}; map.set(k, b); }
+    for (const m of METRICS) { const v = r[m.key]; if (v != null && !isNaN(v)) { b.s[m.key] = (b.s[m.key] || 0) + v; b.n[m.key] = (b.n[m.key] || 0) + 1; } }
+  }
+  const out = [...map.values()].sort((a, b) => a.t - b.t).map(b => {
+    const o = {t:b.t};
+    for (const m of METRICS) o[m.key] = b.n[m.key] ? b.s[m.key] / b.n[m.key] : null;
+    return o;
+  });
+  return {step, pts:out};
+}
+
+function niceTicks(lo, hi, n){
+  if (lo === hi) { lo -= 1; hi += 1; }
+  const raw = (hi - lo) / n, mag = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / mag;
+  const step = (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * mag;
+  const a = Math.floor(lo / step) * step, b = Math.ceil(hi / step) * step, t = [];
+  for (let v = a; v <= b + step / 2; v += step) t.push(Math.round(v / step) * step);
+  return t;
+}
+
+function timeTicks(from, to){
+  const span = to - from, H = 3600000;
+  const step = span <= 6 * H ? H : span <= 24 * H ? 4 * H : span <= 168 * H ? 24 * H : 168 * H;
+  const t = [];
+  const d = new Date(from);
+  d.setMinutes(0, 0, 0);
+  if (step >= 24 * H) d.setHours(0);
+  for (let x = d.getTime(); x <= to; x += step) if (x >= from) t.push(x);
+  return {ticks:t, daily:step >= 24 * H};
+}
+
+function render(from, to){
+  $("back").hidden = !focus;
+  $("tiles").hidden = !!focus;
+  $("charts").classList.toggle("focus", !!focus);
+  const last = rows[rows.length - 1];
+  const age = Math.round((Date.now() - last.t) / 60000);
+  const ago = age < 1 ? "just now" : age < 90 ? age + " min ago" : age < 2880 ? Math.round(age / 60) + " hours ago" : Math.round(age / 1440) + " days ago";
+  setStatus(`Updated ${fmtTime(last.t, true)}, ${ago}. ${rows.length.toLocaleString()} readings${glitches ? `, ${glitches} glitch${glitches > 1 ? "es" : ""} smoothed out` : ""}.`);
+  renderVerdict(last, age, ago);
+
+  $("tiles").innerHTML = METRICS.map(m => {
+    const v = last[m.key];
+    let s = m.note || "";
+    const g = gradeOf(m, v);
+    if (g) s = `<span class="dot" style="background:var(--${g.tone})"></span>${g.label}`;
+    return `<button type="button" class="tile" data-key="${m.key}" aria-label="${m.label}: ${fmt(v, m.dp)} ${m.unit}. Show chart"><div class="l">${m.label}</div><div class="v">${fmt(v, m.dp)} <span class="u">${m.unit}</span></div><div class="s">${s}</div></button>`;
+  }).join("");
+
+  const {step, pts} = bucket(from, to);
+  series = pts;
+  const avg = k => { let t = 0, n = 0; for (const r of rows) if (r[k] != null) { t += r[k]; n++; } return n ? t / n : null; };
+  const shown = focus ? METRICS.filter(m => m.key === focus) : METRICS;
+  $("charts").innerHTML = shown.map(m => [m, METRICS.indexOf(m)]).map(([m, i]) => `<div class="chart" data-key="${m.key}"${focus ? "" : ` role="button" tabindex="0" title="Click to enlarge" aria-label="Enlarge ${m.label} chart"`}><h2>${m.label} <span>${m.unit}</span>${m.refs ? `<span class="avg">average ${fmt(avg(m.key), m.dp)}</span>` : ""}</h2><svg data-i="${i}" role="img" aria-label="${m.label} over time"></svg></div>`).join("");
+  document.querySelectorAll(".chart svg").forEach(svg => drawChart(svg, METRICS[+svg.dataset.i], from, to, step));
+  renderInfo(last);
+}
+
+const geom = new WeakMap();
+// Centred moving average over +-half ms, never averaging across a gap in the data.
+function smooth(pts, half, gap){
+  const out = [];
+  let a = 0;                                   // start of the current unbroken run
+  for (let i = 0; i < pts.length; i++) {
+    if (i && pts[i].t - pts[i-1].t > gap) a = i;
+    let b = i; while (b + 1 < pts.length && pts[b+1].t - pts[b].t <= gap) b++;
+    // shrink the window near the ends of a run so the line still reaches the latest reading
+    const w = Math.min(half, pts[i].t - pts[a].t, pts[b].t - pts[i].t);
+    let sum = 0, n = 0;
+    for (let j = i; j >= a && pts[i].t - pts[j].t <= w; j--) { sum += pts[j].v; n++; }
+    for (let j = i + 1; j <= b && pts[j].t - pts[i].t <= w; j++) { sum += pts[j].v; n++; }
+    out.push({t:pts[i].t, v:sum / n});
+  }
+  return out;
+}
+function drawChart(svg, m, from, to, step){
+  const W = svg.clientWidth || 340, Hh = svg.clientHeight || 170, L = 38, T = 20, B = 20;
+  let R = 16;
+  svg.setAttribute("viewBox", `0 0 ${W} ${Hh}`);
+  // points for this metric; the overview draws a smoothed line, the enlarged view every detail
+  let pts = series.filter(p => p[m.key] != null).map(p => ({t:p.t, v:p[m.key]}));
+  if (!focus) pts = smooth(pts, (to - from) * 0.015, step * 3);
+  const vals = pts.map(p => p.v);
+  if (!vals.length) { svg.innerHTML = `<text x="${W/2}" y="${Hh/2}" text-anchor="middle">No data</text>`; return; }
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  const refs = (focus && m.frefs) || m.refs || [];
+  if (focus) {
+    // enlarged view: always show the nearest benchmark above and below the data
+    const above = refs.filter(r => r.v > hi).sort((a, b) => a.v - b.v)[0];
+    const below = refs.filter(r => r.v < lo).sort((a, b) => b.v - a.v)[0];
+    if (above && above.v <= hi * 4) hi = above.v;
+    if (below) lo = below.v;
+  }
+  for (const r of refs) if (r.always || hi >= r.v * 0.6) hi = Math.max(hi, r.v);
+  const yt = niceTicks(lo, hi, Hh > 300 ? 7 : 4);
+  lo = yt[0]; hi = yt[yt.length - 1];
+  const ystep = yt[1] - yt[0], ydp = ystep >= 1 ? 0 : ystep >= 0.1 ? 1 : 2;
+  // benchmark labels sit in a margin to the right of the plot, wrapped onto two lines when long
+  const shownRefs = refs.filter(r => r.v <= hi && r.v >= lo).sort((a, b) => b.v - a.v);
+  for (const r of shownRefs) {
+    const words = r.text.split(" ");
+    let best = [r.text];
+    if (r.text.length > 12 && words.length > 1) {
+      let bw = Infinity;
+      for (let i = 1; i < words.length; i++) {
+        const a = words.slice(0, i).join(" "), b = words.slice(i).join(" "), w = Math.max(a.length, b.length);
+        if (w < bw) { bw = w; best = [a, b]; }
+      }
+    }
+    r.lines = best;
+  }
+  if (shownRefs.length) R = 12 + Math.ceil(Math.max(...shownRefs.flatMap(r => r.lines.map(l => l.length))) * 5.9);
+  const x = t => L + (t - from) / (to - from) * (W - L - R);
+  const y = v => T + (1 - (v - lo) / (hi - lo)) * (Hh - T - B);
+  let h = "";
+  if (m.shade) {
+    // faint background: green where the value is fine, shading to red where it is not
+    const s0 = m.shade[0][0], s1 = m.shade[m.shade.length - 1][0];
+    h += `<defs><linearGradient id="sh-${m.key}" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${y(s0)}" y2="${y(s1)}">` +
+      m.shade.map(([v, tone]) => `<stop offset="${((v - s0) / (s1 - s0)).toFixed(3)}" style="stop-color:var(--${tone})"/>`).join("") +
+      `</linearGradient></defs><rect x="${L}" y="${T}" width="${W-L-R}" height="${Hh-T-B}" fill="url(#sh-${m.key})" opacity="0.13"/>`;
+  }
+  for (const v of yt) h += `<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)" stroke-width="1"/><text x="${L-5}" y="${y(v)+3.5}" text-anchor="end">${fmt(v, ydp)}</text>`;
+  const tt = timeTicks(from, to);
+  for (const t of tt.ticks) {
+    const d = new Date(t);
+    const lab = tt.daily ? d.toLocaleDateString(undefined, {day:"numeric", month:"short"}) : pad(d.getHours()) + ":00";
+    h += `<text x="${x(t)}" y="${Hh-5}" text-anchor="middle">${lab}</text>`;
+  }
+  h += `<line x1="${L}" x2="${W-R}" y1="${Hh-B}" y2="${Hh-B}" stroke="var(--axis)" stroke-width="1"/>`;
+  let lastBottom = -99;
+  for (const r of shownRefs) {
+    const ry = y(r.v), lh = 12, bh = r.lines.length * lh;
+    const top = Math.max(ry - bh / 2, lastBottom + 3);   // keep two labels from touching
+    lastBottom = top + bh;
+    h += `<line x1="${L}" x2="${W-R}" y1="${ry}" y2="${ry}" stroke="var(--text-secondary)" stroke-width="1" stroke-dasharray="4 4"/>` +
+      r.lines.map((l, i) => `<text x="${W-R+6}" y="${top + 9 + i * lh}" text-anchor="start">${l}</text>`).join("");
+  }
+  let d = "", prev = null;
+  for (const p of pts) {
+    d += (prev == null || p.t - prev > step * 3 ? "M" : "L") + x(p.t).toFixed(1) + " " + y(p.v).toFixed(1);
+    prev = p.t;
+  }
+  h += `<path d="${d}" fill="none" stroke="var(--series-1)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+  h += `<g class="hv" visibility="hidden"><line y1="${T}" y2="${Hh-B}" stroke="var(--axis)" stroke-width="1"/><circle r="4" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2"/></g>`;
+  h += `<rect x="${L}" y="0" width="${W-L-R}" height="${Hh}" fill="transparent"/>`;
+  svg.innerHTML = h;
+  geom.set(svg, {x, y, m, L, R, W, from, to});
+  const move = ev => {
+    if (!focus) return;   // values are inspected only in the enlarged view
+    const g = geom.get(svg), box = svg.getBoundingClientRect();
+    const px = (ev.touches ? ev.touches[0].clientX : ev.clientX) - box.left;
+    const t = g.from + (px * (g.W / box.width) - g.L) / (g.W - g.L - g.R) * (g.to - g.from);
+    let best = null, bd = Infinity;
+    for (const p of series) { if (p[m.key] == null) continue; const dd = Math.abs(p.t - t); if (dd < bd) { bd = dd; best = p; } }
+    if (best) setHover(best.t, svg, ev);
+  };
+  svg.addEventListener("pointermove", move);
+  svg.addEventListener("pointerdown", move);
+  svg.addEventListener("pointerleave", () => setHover(null));
+}
+
+function setHover(t, src, ev){
+  hover = t;
+  document.querySelectorAll(".chart svg").forEach(svg => {
+    const g = geom.get(svg), hv = svg.querySelector(".hv");
+    if (!g || !hv) return;
+    const p = t == null ? null : series.find(s => s.t === t);
+    if (!p || p[g.m.key] == null) { hv.setAttribute("visibility", "hidden"); return; }
+    hv.setAttribute("visibility", "visible");
+    hv.querySelector("line").setAttribute("x1", g.x(t)); hv.querySelector("line").setAttribute("x2", g.x(t));
+    hv.querySelector("circle").setAttribute("cx", g.x(t)); hv.querySelector("circle").setAttribute("cy", g.y(p[g.m.key]));
+  });
+  const tip = $("tip");
+  if (t == null || !src) { tip.style.display = "none"; return; }
+  const g = geom.get(src), p = series.find(s => s.t === t);
+  tip.innerHTML = `${fmtTime(t, true)}<br><b>${fmt(p[g.m.key], g.m.dp)}</b> ${g.m.unit} ${g.m.label}`;
+  tip.style.display = "block";
+  const cx = ev.touches ? ev.touches[0].clientX : ev.clientX, cy = ev.touches ? ev.touches[0].clientY : ev.clientY;
+  const w = tip.offsetWidth;
+  tip.style.left = Math.max(6, Math.min(window.innerWidth - w - 6, cx + 14)) + "px";
+  tip.style.top = Math.max(6, cy - 54) + "px";
+}
+
+// One sentence at the top: the worst graded reading, or the all-clear.
+function renderVerdict(last, age, ago){
+  const el = $("verdict"), rank = {good:0, warning:1, critical:2};
+  const low = s => s.charAt(0).toLowerCase() + s.slice(1);
+  let text, tone;
+  if (age > 60) { text = "No reading for " + ago.replace(" ago", ""); tone = null; }
+  else if (focus) {
+    const m = METRICS.find(x => x.key === focus), g = gradeOf(m, last[m.key]);
+    text = g ? `${m.label} is ${low(g.label)}` : m.label; tone = g && g.tone;
+  } else {
+    const bad = METRICS.map(m => ({m, g:gradeOf(m, last[m.key])})).filter(x => x.g && x.g.tone !== "good")
+      .sort((a, b) => rank[b.g.tone] - rank[a.g.tone]);
+    if (!bad.length) { text = "The air is good"; tone = "good"; }
+    else {
+      tone = bad[0].g.tone;
+      text = `${bad[0].m.label} is ${low(bad[0].g.label)}`;
+      if (bad.length === 2) text += `, ${low(bad[1].m.label)} is ${low(bad[1].g.label)}`;
+      else if (bad.length > 2) text += `, and ${bad.length - 1} more to check`;
+    }
+  }
+  el.textContent = text;
+  el.style.setProperty("--tone", tone ? `var(--${tone})` : "var(--axis)");
+  el.hidden = false;
+}
+function renderInfo(last){
+  const el = $("info"), m = focus && METRICS.find(x => x.key === focus);
+  if (!m) { el.hidden = true; el.innerHTML = ""; return; }
+  const v = last[m.key], now = gradeOf(m, v);
+  let h = "";
+  if (m.bands) {
+    h += `<h3>Benchmarks</h3><ul class="bands">`;
+    let lo = null;
+    for (const b of m.bands) {
+      const rng = lo == null ? `below ${fmt(b.max, 0)}` : b.max == null ? `above ${fmt(lo, 0)}` : `${fmt(lo, 0)} to ${fmt(b.max, 0)}`;
+      h += `<li class="${b === now ? "now" : ""}"><span class="dot" style="background:var(--${b.tone})"></span><span class="rng">${rng}${m.unit ? " " + m.unit : ""}</span><span class="lab"><b>${b.label}</b>${b === now ? ` <em>now: ${fmt(v, m.dp)}</em>` : ""}<br>${b.note}</span></li>`;
+      lo = b.max;
+    }
+    h += `</ul>`;
+  }
+  if (m.points) h += `<h3>${m.bands ? "Official values" : "How to read it"}</h3><ul class="pts">${m.points.map(p => `<li>${p}</li>`).join("")}</ul>`;
+  h += `<h3>What it is</h3><p>${m.what}</p><h3>What it does to your health</h3><p>${m.health}</p><h3>What helps</h3><p>${m.helps}</p><p class="src">${m.source}</p>`;
+  el.innerHTML = h;
+  el.hidden = false;
+}
+
+$("ranges").innerHTML = RANGES.map(r => `<button type="button" data-id="${r.id}" aria-pressed="${r === range}">${r.label}</button>`).join("");
+$("ranges").addEventListener("click", ev => {
+  const b = ev.target.closest("button"); if (!b) return;
+  range = RANGES.find(r => r.id === b.dataset.id); store.set("range", range.id);
+  document.querySelectorAll("#ranges button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+  rows = []; load();
+});
+
+// ---- account screens
+let mode = "signin";
+function setMode(m){
+  mode = m;
+  $("authTitle").textContent = m === "signup" ? "Create an account" : m === "reset" ? "Reset your password" : "Sign in";
+  $("authHint").textContent = m === "signup" ? "You will link your box to this account in the next step."
+    : m === "reset" ? "We will email you a link to choose a new password." : "Use the email and password of your Air box account.";
+  $("authGo").textContent = m === "signup" ? "Create account" : m === "reset" ? "Send reset link" : "Sign in";
+  $("pwRow").hidden = m === "reset";
+  $("password").autocomplete = m === "signup" ? "new-password" : "current-password";
+  $("toSignup").hidden = m === "signup"; $("toSignin").hidden = m === "signin"; $("toReset").hidden = m !== "signin";
+  say("authMsg", "");
+}
+function say(id, text){ $(id).textContent = text; $(id).hidden = !text; }
+const here = () => location.origin + location.pathname;
+$("toSignup").addEventListener("click", () => setMode("signup"));
+$("toSignin").addEventListener("click", () => setMode("signin"));
+$("toReset").addEventListener("click", () => setMode("reset"));
+$("auth").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  const email = $("email").value.trim(), password = $("password").value;
+  if (!email || (mode !== "reset" && password.length < 8)) { say("authMsg", mode === "reset" ? "Enter your email." : "Enter your email and a password of at least 8 characters."); return; }
+  $("authGo").disabled = true;
+  try {
+    if (mode === "signin") {
+      const {error} = await sb.auth.signInWithPassword({email, password});
+      if (error) say("authMsg", /confirm/i.test(error.message) ? "Confirm your email first: open the link we sent you." : "That email and password do not match an account.");
+    } else if (mode === "signup") {
+      const {data, error} = await sb.auth.signUp({email, password, options:{emailRedirectTo:here()}});
+      if (error) say("authMsg", error.message);
+      else if (!data.session) { setMode("signin"); say("authMsg", "Almost there. Open the link we emailed to " + email + ", then sign in."); }
+    } else {
+      const {error} = await sb.auth.resetPasswordForEmail(email, {redirectTo:here()});
+      if (error) say("authMsg", error.message); else { setMode("signin"); say("authMsg", "If that email has an account, a reset link is on its way."); }
+    }
+  } catch (e) { say("authMsg", "Could not reach the server. Check your connection and try again."); }
+  $("authGo").disabled = false;
+  $("password").value = "";
+});
+$("newpw").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  const password = $("password2").value;
+  if (password.length < 8) { say("newpwMsg", "Use at least 8 characters."); return; }
+  const {error} = await sb.auth.updateUser({password});
+  $("password2").value = "";
+  if (error) { say("newpwMsg", error.message); return; }
+  recovering = false; say("newpwMsg", ""); start();
+});
+$("claim").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  const code = $("code").value.trim();
+  if (!code) { say("claimMsg", "Type the code printed on the box."); return; }
+  const {data, error} = await sb.rpc("claim_device", {p_code:code});
+  if (error) { say("claimMsg", /not found|already/i.test(error.message) ? "That code was not found, or the box is already linked to an account." : error.message); return; }
+  $("code").value = ""; say("claimMsg", "");
+  boxId = data; store.set("box", boxId); rows = [];
+  start();
+});
+$("addBox").addEventListener("click", () => { clearDash(); setStatus(""); $("ranges").hidden = true; show("claim"); $("claimCancel").hidden = !boxes.length; $("code").focus(); });
+$("claimCancel").addEventListener("click", () => { say("claimMsg", ""); start(); });
+$("signOut").addEventListener("click", async () => { await sb.auth.signOut(); });
+$("boxes").addEventListener("change", ev => { boxId = ev.target.value; store.set("box", boxId); rows = []; focus = null; clearDash(); load(); });
+
+// Click a chart to enlarge it; the back arrow (or the browser's back) returns to all charts.
+function rerender(){ setHover(null); if (rows.length) render(Date.now() - range.hours * 3600000, Date.now()); }
+function openChart(key){
+  if (focus) return;
+  focus = key;
+  try { history.pushState({focus:key}, ""); } catch (e) {}
+  rerender();
+  window.scrollTo(0, 0);
+}
+$("tiles").addEventListener("click", ev => { const c = ev.target.closest(".tile"); if (c) openChart(c.dataset.key); });
+$("charts").addEventListener("click", ev => { const c = ev.target.closest(".chart"); if (c && !focus) openChart(c.dataset.key); });
+$("charts").addEventListener("keydown", ev => {
+  if ((ev.key === "Enter" || ev.key === " ") && !focus && ev.target.classList.contains("chart")) { ev.preventDefault(); openChart(ev.target.dataset.key); }
+});
+$("back").addEventListener("click", () => {
+  if (history.state && history.state.focus) { history.back(); return; }
+  focus = null; rerender();
+});
+window.addEventListener("popstate", ev => { focus = (ev.state && ev.state.focus) || null; rerender(); });
+let resizeTimer = null, lastWidth = window.innerWidth;
+window.addEventListener("resize", () => {
+  if (window.innerWidth === lastWidth) return;   // ignore height-only changes (mobile address bar)
+  lastWidth = window.innerWidth;
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => { if (rows.length) render(Date.now() - range.hours * 3600000, Date.now()); }, 200);
+});
+setInterval(() => { if (!document.hidden && session && boxId && $("claim").hidden) load(); }, 60000);
+if (sb) {
+  // fires once on page load with the stored session (or none), then on every sign-in, sign-out and password-reset link
+  sb.auth.onAuthStateChange((event, s) => {
+    const was = session && session.user.id;
+    session = s;
+    if (event === "PASSWORD_RECOVERY") recovering = true;
+    if (event === "SIGNED_OUT") { recovering = false; boxes = []; rows = []; focus = null; }
+    if (event === "INITIAL_SESSION" || event === "PASSWORD_RECOVERY" || event === "SIGNED_OUT" || (s && s.user.id) !== was) setTimeout(start, 0);
+  });
+} else start();
+</script>
+</body>
+</html>
