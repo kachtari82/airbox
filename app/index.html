@@ -96,6 +96,7 @@ header{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-cont
 .msg{color:var(--text-primary)!important;background:var(--surface-2);border-radius:10px;padding:9px 11px;margin-top:12px!important}
 #account{display:flex;flex-wrap:wrap;gap:0 18px;align-items:baseline;margin-top:14px;font-size:13px;color:var(--text-secondary)}
 #account .link{margin-top:0}
+.legal{font-size:13px;margin:14px 0 0}.legal a{color:var(--text-secondary);text-underline-offset:3px}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
@@ -153,6 +154,7 @@ header{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-cont
   <button class="link" id="addBox" type="button">Add a box</button>
   <button class="link" id="signOut" type="button">Sign out</button>
 </footer>
+<p class="legal"><a href="privacy.html">Privacy policy</a></p>
 <div id="tip"></div>
 
 <script>
