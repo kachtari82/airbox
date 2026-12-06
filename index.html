@@ -33,8 +33,9 @@ header{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-cont
 #verdict::before{content:"";display:block;width:44px;height:6px;border-radius:3px;margin-bottom:14px;background:var(--tone,var(--axis))}
 #status{color:var(--text-secondary);font-size:13px;min-height:20px;margin-bottom:20px}
 /* latest readings: one panel, hairlines between cells */
-.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--grid);border-radius:16px;overflow:hidden;margin-bottom:16px}
-@media(min-width:900px){.tiles{grid-template-columns:repeat(9,1fr)}}
+.tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:1px;background:var(--grid);border-radius:16px;overflow:hidden;margin-bottom:16px}
+@media(min-width:560px){.tiles{grid-template-columns:repeat(4,1fr)}}
+@media(min-width:900px){.tiles{grid-template-columns:repeat(8,1fr)}}
 .tile{font:inherit;color:inherit;text-align:left;border:0;background:var(--surface-1);padding:12px 12px 11px;cursor:pointer;min-width:0}
 .tile:hover{background:var(--surface-2)}
 .tile:focus-visible{outline:2px solid var(--series-1);outline-offset:-2px}
@@ -112,7 +113,7 @@ header{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-cont
 <script>
 "use strict";
 // tone: good | warning | critical. A band applies while value < max (last band has no max).
-const METRICS = [
+const ALL_METRICS = [
   {key:"co2", shade:[[800,"good"],[1400,"warning"],[2000,"critical"]], label:"CO2", unit:"ppm", dp:0, floor:200,
    refs:[{v:1400, text:"ventilate above 1,400"}],
    frefs:[{v:800, text:"fresh below 800"}, {v:1000, text:"stuffy above 1,000"}, {v:1400, text:"poor above 1,400"}, {v:2000, text:"unacceptable above 2,000"}],
@@ -125,7 +126,8 @@ const METRICS = [
    health:"At the levels found in homes it is not toxic, but it tracks stale air. Above about 1,000 ppm people report tiredness, poorer concentration and headaches, and sleep quality suffers in closed bedrooms. High CO2 also means you are breathing more air that others have exhaled, which raises the chance of passing on infections.",
    helps:"Open windows wide for 5 to 10 minutes, ideally on opposite sides, several times a day. Leave a bedroom door or a tilted window open at night. Fewer people or a larger room slows the rise.",
    source:"German indoor air guide values (under 1,000 harmless, 1,000 to 2,000 elevated, over 2,000 unacceptable), with finer steps from the European ventilation standard EN 13779. For comparison, the workplace limit over 8 hours is 5,000 ppm."},
-  {key:"pm1", shade:[[5,"good"],[15,"warning"],[35,"critical"]], label:"PM1", unit:"µg/m³", dp:1, floor:10, note:"no guideline",
+  {key:"pm1", off:true,   // hidden for now; delete "off:true," to bring PM1 back
+   shade:[[5,"good"],[15,"warning"],[35,"critical"]], label:"PM1", unit:"µg/m³", dp:1, floor:10, note:"no guideline",
    points:["There is no WHO, Swiss or EU limit for PM1.", "Compare it with PM2.5: when the two are close, the particles are mostly very fine, which points to smoke, cooking or exhaust."],
    what:"Particles up to 1 micrometre across, about a seventieth of the width of a hair. Almost all of it comes from burning: frying, candles, wood smoke, traffic exhaust.",
    health:"These are the particles that travel furthest into the body. They reach the smallest air sacs of the lungs and the finest can pass into the blood. Researchers suspect they cause much of the harm attributed to PM2.5, but there is not yet enough evidence for a separate limit.",
@@ -193,6 +195,7 @@ const METRICS = [
    helps:"Too dry in winter: heat less, air briefly instead of constantly, dry laundry indoors or use a humidifier you keep clean. Too damp: ventilate after showers and cooking, and keep furniture a little away from cold outside walls.",
    source:"Commonly recommended indoor range of 30 to 60%."}
 ];
+const METRICS = ALL_METRICS.filter(m => !m.off);
 function gradeOf(m, v){
   if (!m.bands || v == null) return null;
   for (const b of m.bands) if (b.max == null || v < b.max) return b;
